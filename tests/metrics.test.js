@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { GAINS, gain, light, dcg, idcg, ndcg, rawScore, bestOrder, scoreOrder } from '../src/engine/metrics.js';
 import { makeRng } from '../src/engine/rng.js';
+import { PACKS, allQuestions } from '../src/content/index.js';
+import { gradesOf, ruleOf } from '../src/engine/round.js';
 
 const near = (a, b, eps = 1e-9) => assert.ok(Math.abs(a - b) < eps, `${a} !== ${b}`);
 
@@ -74,5 +76,17 @@ test('어떤 순서도 최선보다 높을 수 없다', () => {
       const score = scoreOrder(rule, grades, order);
       assert.ok(score >= 0 && score <= 1 + 1e-9, `${kind} ${score}`);
     }
+  }
+});
+
+test('실제 두 사람 판은 둘 다 만점일 수 없고, 점수는 낮은 쪽 nDCG 를 그 최댓값으로 나눈 값이다', () => {
+  for (const q of Object.values(PACKS).flatMap(allQuestions).filter((x) => x.kind === 'duo')) {
+    const rule = ruleOf(q, 5), grades = gradesOf(q);
+    const lower = (order) => Math.min(...[0, 1].map((r) => ndcg(order.map((d) => grades[d][r]), grades.map((g) => g[r]), 5)));
+    const best = bestOrder(rule, grades).order;
+    assert.ok(lower(best) < 0.95, q.id);
+    const plainOrder = [0, 1, 2, 3, 4];
+    near(scoreOrder(rule, grades, plainOrder), lower(plainOrder) / lower(best));
+    near(scoreOrder(rule, grades, best), 1);
   }
 });

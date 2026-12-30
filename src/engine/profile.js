@@ -8,6 +8,7 @@ export const TRAPS = ['stuff', 'stale', 'homonym', 'negation', 'bait', 'offside'
 export const emptyProfile = () => ({
   lang: 'ko', sound: true, pace: 'normal',
   stars: { ko: {}, en: {} },
+  untimed: { ko: {}, en: {} }, // 그 별을 직접 넘기기로 받았으면 true
   night: { ko: null, en: null },
   daily: {},
   traps: {},
@@ -35,10 +36,14 @@ export function parseProfile(text) {
   for (const lang of ['ko', 'en']) {
     for (const { id } of CHAPTERS) {
       const best = raw.stars?.[lang]?.[id];
-      if (isNum(best) && best >= 0 && best <= 1.000001) out.stars[lang][id] = best;
+      if (!isNum(best) || best < 0 || best > 1.000001) continue;
+      out.stars[lang][id] = best;
+      if (raw.untimed?.[lang]?.[id] === true) out.untimed[lang][id] = true;
     }
     const night = raw.night?.[lang];
-    if (isObj(night) && isNum(night.points) && isNum(night.rounds)) out.night[lang] = { points: night.points, rounds: night.rounds };
+    if (isObj(night) && isNum(night.points) && isNum(night.rounds)) {
+      out.night[lang] = { points: night.points, rounds: night.rounds, untimed: night.untimed === true };
+    }
   }
   if (isObj(raw.daily)) {
     for (const [key, day] of Object.entries(raw.daily)) {
@@ -77,16 +82,24 @@ export function recordRound(profile, result) {
   return { ...profile, traps, caught: profile.caught + (result.caught ? 1 : 0) };
 }
 
-export function recordSession(profile, lang, session, share) {
+// untimed: 직접 넘기기로 했는지. 시간에 쫓기지 않은 기록은 표시를 남기고, 같은 점수면 시간을 지킨 기록이 이긴다.
+export function recordSession(profile, lang, session, share, untimed = false) {
   if (session.mode === 'chapter') {
-    const old = profile.stars[lang][session.chapterId] ?? 0;
-    const best = Math.max(old, mean(session.results));
-    return { ...profile, stars: { ...profile.stars, [lang]: { ...profile.stars[lang], [session.chapterId]: best } } };
+    const id = session.chapterId;
+    const old = profile.stars[lang][id] ?? -1;
+    const now = mean(session.results);
+    if (now < old || (now === old && untimed)) return profile;
+    const { [id]: _, ...rest } = profile.untimed[lang];
+    return {
+      ...profile,
+      stars: { ...profile.stars, [lang]: { ...profile.stars[lang], [id]: now } },
+      untimed: { ...profile.untimed, [lang]: untimed ? { ...rest, [id]: true } : rest },
+    };
   }
   if (session.mode === 'night') {
     const old = profile.night[lang];
     if (old && old.points >= session.points) return profile;
-    return { ...profile, night: { ...profile.night, [lang]: { points: session.points, rounds: session.results.length } } };
+    return { ...profile, night: { ...profile.night, [lang]: { points: session.points, rounds: session.results.length, untimed } } };
   }
   const key = `${lang}|${session.date}`;
   if (profile.daily[key]) return profile; // 오늘의 질의는 첫 기록만 남긴다

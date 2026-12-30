@@ -15,6 +15,7 @@ test('저장했다가 다시 읽어도 같다', () => {
   let p = emptyProfile();
   p = recordSession(p, 'ko', chapterSession('first', [0.9, 1, 0.8]), '');
   p = recordSession(p, 'en', { mode: 'night', points: 4200, results: [1, 2, 3] }, '');
+  p = recordSession(p, 'en', chapterSession('first', [1]), '', true);
   p = recordSession(p, 'ko', { mode: 'daily', date: '2026-12-30', results: [{ score: 0.5 }] }, '복사 문구');
   p = recordRound(p, { trapsHit: ['bait'], trapsDodged: ['stuff', 'stuff'], caught: true });
   assert.deepEqual(parseProfile(JSON.stringify(p)), p);
@@ -61,4 +62,16 @@ test('모든 근무에서 별을 받으면 완주다', () => {
     p = recordSession(p, 'ko', chapterSession(id, [0.8]), '');
   }
   assert.equal(campaignDone(p, 'ko'), true);
+});
+
+test('직접 넘기기로 받은 별에는 표시가 남고, 시간을 지켜 같은 점수를 받으면 지워진다', () => {
+  const run = (p, score, untimed) => recordSession(p, 'ko', chapterSession('first', [score]), '', untimed);
+  let p = run(emptyProfile(), 0.9, true);
+  assert.equal(p.untimed.ko.first, true);
+  p = run(p, 0.8, false);
+  assert.deepEqual([p.stars.ko.first, p.untimed.ko.first], [0.9, true]);
+  p = run(p, 0.9, false);
+  assert.deepEqual([p.stars.ko.first, p.untimed.ko.first], [0.9, undefined]);
+  p = run(p, 0.9, true);
+  assert.equal(p.untimed.ko.first, undefined);
 });

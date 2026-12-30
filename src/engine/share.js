@@ -13,9 +13,11 @@ export function shareText(session, text, { pace, chapterName }) {
     : session.mode === 'night' ? `${text.night} ${text.points(session.points)}`
       : chapterName;
   const rounds = session.mode === 'night' ? session.results.slice(-5) : session.results;
+  // 질의가 바뀌는 판과 두 사람 판은 nDCG 를 바꾼 점수라, 섞인 평균을 nDCG 라고 부르지 않는다.
+  const average = session.queue.every((item) => item.question.kind === 'plain') ? text.averageNdcg : text.average;
   return [
     `${text.title} | ${head}`,
-    `${text.average} ${two(mean(session.results))} (${text.untouched} ${two(mean(session.results, 'baseline'))})`,
+    `${average} ${two(mean(session.results))} (${text.untouched} ${two(mean(session.results, 'baseline'))})`,
     ...(session.mode === 'night' ? [text.lastFive] : []),
     ...rounds.map((r) => `${marksOf(r.grades)} ${two(r.score)}`),
     ...(pace === 'normal' ? [] : [text.paceNote[pace]]),

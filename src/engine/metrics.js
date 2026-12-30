@@ -16,10 +16,11 @@ export function ndcg(ranked, all, slots) {
   return best === 0 ? 0 : dcg(ranked.slice(0, slots)) / best;
 }
 
-// 채점 방식 세 가지를 한 모양으로 다룬다.
+// 채점 방식 세 가지를 한 모양으로 다룬다. 표준 nDCG 는 plain 뿐이고 나머지 둘은 그것을 바꾼 값이다.
 //   plain  글마다 등급 [g]
 //   shift  글마다 등급 [처음 의도, 바뀐 의도]. after 번째 자리부터 두 번째 등급을 쓴다.
-//   duo    글마다 등급 [왼쪽 사람, 오른쪽 사람]. 덜 만족한 쪽이 점수가 된다.
+//   duo    글마다 등급 [왼쪽 사람, 오른쪽 사람]. 두 사람 nDCG 가운데 낮은 쪽을 쓴다.
+//          둘 다 1 일 수는 없어서, 점수는 낮은 쪽을 가장 높일 수 있는 값으로 한 번 더 나눈다(scoreOrder).
 //
 // grades: 글 번호 -> 등급 배열, order: 읽힌 순서대로 글 번호
 export function rawScore(rule, grades, order) {

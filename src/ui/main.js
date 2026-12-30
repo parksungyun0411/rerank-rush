@@ -31,7 +31,8 @@ function save(next) {
 
 const text = () => TEXT[profile.lang];
 const pack = () => PACKS[profile.lang];
-const scoreName = () => (profile.metNdcg ? text().score.met : text().score.plain);
+// 질의가 바뀌는 판과 두 사람 판의 점수는 nDCG 를 바꾼 값이라 nDCG 라고 부르지 않는다.
+const scoreName = (kind) => (profile.metNdcg && kind === 'plain' ? text().score.met : text().score.plain);
 const newSeed = () => `${Date.now()}`;
 
 function show(node, focus = 'h1') {
@@ -78,7 +79,7 @@ function begin(session) {
   document.documentElement.lang = profile.lang;
   const item = currentItem(session);
   mountRound(root, {
-    session, item, t: text(), pace: profile.pace, sound: profile.sound, scoreName: scoreName(),
+    session, item, t: text(), pace: profile.pace, sound: profile.sound, scoreName: scoreName(item.question.kind),
     onSound: (sound) => {
       setSound(sound);
       save({ ...profile, sound });
@@ -89,7 +90,7 @@ function begin(session) {
       const next = finishRound(session, summary, { caught });
       save(recordRound(profile, next.results.at(-1)));
       show(resultScreen({
-        t: text(), session: next, item, state, summary, scoreName: scoreName(),
+        t: text(), session: next, item, state, summary, scoreName: scoreName(item.question.kind), metNdcg: profile.metNdcg,
         on: { next: () => begin(advance(next, pack())), finish: () => end(next) },
       }), 'button.main');
     },
@@ -101,7 +102,7 @@ function end(session) {
   const chapterName = session.mode === 'chapter' ? t.chapters[session.chapterId].name : '';
   const share = shareText(session, t.share, { pace: profile.pace, chapterName });
   const before = profile;
-  save(recordSession(profile, profile.lang, session, share));
+  save(recordSession(profile, profile.lang, session, share, profile.pace === 'manual'));
   const best = session.mode === 'night' && profile !== before && profile.night[profile.lang] !== before.night[profile.lang];
   const practice = session.mode === 'daily' && Boolean(before.daily[`${profile.lang}|${session.date}`]);
   const finale = () => {

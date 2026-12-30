@@ -25,7 +25,7 @@ export function menuScreen({ t, lang, profile, date, on }) {
   const rows = [
     { title: fresh ? t.menu.play : t.menu.resume, sub: fresh ? t.menu.playSub : t.menu.resumeSub(t.chapters[CHAPTERS[at].id].name), go: () => on.chapter(at) },
     { title: t.menu.daily, sub: !cleared(DAILY_AFTER) ? t.menu.lockedUntil(t.chapters[DAILY_AFTER].name) : daily ? t.menu.dailyDone(two(daily.mean)) : t.menu.dailySub, go: on.daily, off: !cleared(DAILY_AFTER) },
-    { title: t.menu.night, sub: !cleared(NIGHT_AFTER) ? t.menu.lockedUntil(t.chapters[NIGHT_AFTER].name) : night ? t.menu.nightBest(night.points, night.rounds) : t.menu.nightSub, go: on.night, off: !cleared(NIGHT_AFTER) },
+    { title: t.menu.night, sub: !cleared(NIGHT_AFTER) ? t.menu.lockedUntil(t.chapters[NIGHT_AFTER].name) : night ? t.menu.nightBest(night.points, night.rounds) + (night.untimed ? ` (${t.settings.paces.manual})` : '') : t.menu.nightSub, go: on.night, off: !cleared(NIGHT_AFTER) },
     { title: t.menu.notes, sub: t.menu.notesSub(met, TRAPS.length), go: on.notes },
     { title: t.menu.settings, sub: t.menu.settingsSub, go: on.settings },
   ];
@@ -49,7 +49,7 @@ export function menuScreen({ t, lang, profile, date, on }) {
       h('ol', null, CHAPTERS.map((c, i) => {
         const open = isUnlocked(profile, lang, i);
         return h('li', null, h('button', { type: 'button', disabled: !open, onclick: () => on.chapter(i) },
-          h('span', null, t.chapters[c.id].name), open ? starRow(chapterStars(profile, lang, c.id), t) : h('small', null, t.menu.locked)));
+          h('span', null, t.chapters[c.id].name, profile.untimed[lang][c.id] ? h('small', null, t.settings.paces.manual) : null), open ? starRow(chapterStars(profile, lang, c.id), t) : h('small', null, t.menu.locked)));
       })),
       campaignDone(profile, lang) ? h('p.done', null, t.end.allDone) : null),
     h('button.lang', { type: 'button', lang: lang === 'ko' ? 'en' : 'ko', onclick: on.lang }, lang === 'ko' ? 'English' : '한국어'));
@@ -71,7 +71,7 @@ export function introScreen({ t, index, on }) {
 const verdict = (score) => (reaches(score, 1) ? 4 : starsFor(score));
 
 // 한 질의가 끝난 뒤. 넓이 그림이 점수 식을 그대로 보여 준다.
-export function resultScreen({ t, session, item, state, summary, scoreName, on }) {
+export function resultScreen({ t, session, item, state, summary, scoreName, metNdcg, on }) {
   const { question } = item;
   const result = session.results.at(-1);
   const { slots, after, kind } = state.rule;
@@ -106,7 +106,8 @@ export function resultScreen({ t, session, item, state, summary, scoreName, on }
       `${result.kept ? t.result.kept(two(result.line)) : t.result.lost(two(result.line))}. ${t.result.gained(result.points)}. ${t.game.trust} ${session.trust}/${MAX_TRUST}`) : null,
     result.earned > 0 && spendable ? h('p.verdict', null, t.game.earned(result.earned)) : null,
     h('div.go', null, nextButton),
-    h('section.areas', null, charts, h('p.formula', null, formula), h('p.how', null, t.result.how)),
+    h('section.areas', null, charts, h('p.formula', null, formula), h('p.how', null, kind === 'duo' ? t.result.howDuo : kind === 'shift' ? t.result.howShift : t.result.how),
+      metNdcg && kind !== 'plain' ? h('p.how', null, t.result.variant[kind]) : null),
     h('dl.wanted', null, wanted.map(([k, v]) => [h('dt', null, k), h('dd', null, v)])),
     h('section', null, h('h2', null, t.result.ranking), h('ol.read-list', null, summary.mine.map((row) => line(row.doc, row.grades)))),
     unread.length ? h('section', null, h('h2', null, t.result.unread), h('ul.read-list.faint', null, unread)) : null);
@@ -159,7 +160,7 @@ export function endScreen({ t, lang, session, profile, share, best, practice, on
     practice ? h('p', null, t.end.dailyAgain) : null,
     last && stars > 0 && campaignDone(profile, lang) ? h('p', null, t.end.allDone) : null,
     h('dl.facts', null,
-      session.mode === 'night' ? [h('dt', null, `nDCG ${t.end.mean}`), h('dd', null, two(score))] : null,
+      session.mode === 'night' ? [h('dt', null, t.end.mean), h('dd', null, two(score))] : null,
       h('dt', null, t.end.untouched), h('dd', null, two(mean(session.results, 'baseline'))),
       h('dt', null, t.end.dodged), h('dd', null, tally('trapsDodged')),
       h('dt', null, t.end.hit), h('dd', null, tally('trapsHit'))),
@@ -205,10 +206,10 @@ export function notesScreen({ t, profile, on }) {
       const mine = profile.traps[id];
       const copy = t.traps[id];
       return mine
-        ? h('li', null, h('h2', null, copy.name), h('p', null, copy.look), h('p', null, copy.fooled), h('p.term', null, copy.term), h('small', null, t.notes.count(mine.dodged, mine.hit)))
+        ? h('li', null, h('h2', null, copy.name), h('p', null, copy.look), h('p', null, t.notes.fools(SIGNAL_IDS.filter((s) => SIGNALS[s].fooledBy.includes(id)).map((s) => t.signals[s].name))), h('p.term', null, copy.term), h('small', null, t.notes.count(mine.dodged, mine.hit)))
         : h('li.unseen', null, t.notes.unseen);
     })),
-    seen.length ? h('section', null, h('h2', null, t.notes.signals),
+    seen.length ? h('section', null, h('h2', null, t.notes.signals), h('p.how', null, t.notes.fooledMeans),
       h('div.scroll', { tabindex: 0, role: 'region', 'aria-label': t.notes.signals }, h('table', null,
         h('thead', null, h('tr', null, h('td'), SIGNAL_IDS.map((id) => h('th', { scope: 'col' }, t.signals[id].name)))),
         h('tbody', null, seen.map((trap) => h('tr', null, h('th', { scope: 'row' }, t.traps[trap].name),

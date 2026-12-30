@@ -88,7 +88,7 @@ button.danger { background: var(--bad); color: var(--ink); }
 .gaze { position: absolute; left: 0; top: 0; width: var(--gutter); z-index: 5; pointer-events: none; will-change: transform; }
 .gaze .eye { margin-top: -22px; }
 .gaze.duo { display: flex; }
-.gaze.duo .eye { width: 27px; height: 27px; margin-top: -13px; margin-right: -3px; }
+.gaze.duo .eye { width: 25px; height: 25px; margin-top: -12px; margin-right: -3px; }
 
 /* 카드. --lit 은 자리의 빛(0~1) */
 .card {

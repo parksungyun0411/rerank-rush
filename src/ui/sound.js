@@ -39,6 +39,6 @@ export function play(name) {
   const Context = window.AudioContext ?? window.webkitAudioContext;
   if (!Context) return;
   audio ??= new Context();
-  if (audio.state === 'suspended') audio.resume();
+  if (audio.state === 'suspended') audio.resume().catch(() => {}); // 새로 고치거나 떠나면 거부된다
   SOUNDS[name]();
 }

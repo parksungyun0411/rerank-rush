@@ -144,6 +144,19 @@ test('결과의 자리별 넓이를 더하면 점수가 된다', () => {
   assert.ok(Math.abs(area(r.mine) / area(r.best) - r.score) < 1e-9);
 });
 
+test('가장 좋은 순서보다 위에 둔 함정만 걸린 것으로 센다', () => {
+  const doc = (g, trap) => ({ t: '글', b: '본문', g, trap, age: 0, clicks: 1, topic: 0.5 });
+  const question = { id: 'x', kind: 'plain', q: '글', terms: ['글'], docs: [doc(3), doc(2), doc(1, 'stale'), doc(0, 'bait'), doc(0)] };
+  const read = (order) => {
+    const { trapsHit, trapsDodged } = summarize({ ...createRound(question, { ...base, slots: 4 }), order });
+    return [trapsHit, trapsDodged];
+  };
+  assert.deepEqual(read([0, 1, 2, 3, 4]), [[], ['stale', 'bait']], '제자리에서 읽힌 함정');
+  assert.deepEqual(read([0, 1, 2, 4, 3]), [[], ['stale', 'bait']], '읽히지 않은 함정');
+  assert.deepEqual(read([0, 2, 1, 3, 4]), [['stale'], ['bait']], '한 칸 위에 둔 함정');
+  assert.deepEqual(read([3, 0, 1, 2, 4]), [['bait'], ['stale']], '맨 위에 둔 함정. 밀려 내려간 함정은 세지 않는다');
+});
+
 test('손대지 않으면 점수가 1차 검색 점수와 같다', () => {
   const r = summarize(tick(createRound(plainQ, base), 1000));
   assert.equal(r.score, r.baseline);

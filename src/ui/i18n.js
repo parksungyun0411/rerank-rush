@@ -29,7 +29,7 @@ const ko = {
     finals: { name: '마지막 근무', intro: '지금까지 만난 함정이 모두 나옵니다. 연산을 아껴 쓰세요.' },
   },
   newSignal: (name) => `새 신호: ${name}`,
-  unitsHow: '신호는 연산을 내고 켭니다. 확신이 설 때 "지금 읽기"를 눌러 아낀 시간은 연산으로 돌아와요.',
+  unitsHow: (every, most) => `신호는 연산을 내고 켭니다. 확신이 설 때 "지금 읽기"를 누르면 아낀 ${every}초마다 연산이 1씩 늘고, 연산은 ${most}까지 모을 수 있어요.`,
   signals: {
     words: { name: '단어', what: '질의 단어가 겹치는 곳', chip: (v) => ['겹침 ', `${v.distinct}/${v.of}, ${v.total}번`, ''] },
     date: { name: '날짜', what: '언제 쓴 글인지', chip: (v) => koAge(v.age) },
@@ -116,6 +116,7 @@ const ko = {
   },
   notes: {
     title: '의심 도감', unseen: '아직 만나지 못한 함정', count: (d, h) => `피함 ${d}, 걸림 ${h}`,
+    countHow: '함정을 가장 좋은 순서에서의 자리보다 위에 둔 채 읽히면 걸린 것으로 셉니다.',
     signals: '신호는 이럴 때 속아요', fooledCol: '속음', fine: '괜찮음',
     fools: (names) => `${names.join(', ')} 신호가 속아요.`,
     fooledMeans: '속음은 이 함정을 딱 맞는 글만큼, 또는 더 좋게 보는 일이 절반 이상이라는 뜻이에요.', caught: (n) => `고장 난 신호를 ${n}번 찾아냈어요.`,
@@ -163,7 +164,7 @@ const en = {
     finals: { name: 'Last shift', intro: 'Every trap you have met. Spend your compute with care.' },
   },
   newSignal: (name) => `New signal: ${name}`,
-  unitsHow: 'Signals cost compute. Press "Read now" once you are sure, and the time you save comes back as compute.',
+  unitsHow: (every, most) => `Signals cost compute. Press "Read now" once you are sure: every ${every} seconds you save gives 1 compute. You can hold up to ${most}.`,
   signals: {
     words: { name: 'Words', what: 'where query words match', chip: (v) => ['match ', `${v.distinct}/${v.of}, ${v.total}x`, ''] },
     date: { name: 'Date', what: 'when it was written', chip: (v) => enAge(v.age) },
@@ -250,6 +251,7 @@ const en = {
   },
   notes: {
     title: 'Book of doubts', unseen: 'A trap you have not met', count: (d, h) => `dodged ${d}, hit ${h}`,
+    countHow: 'A trap counts as hit when it is read above its place in the best order.',
     signals: 'When signals get fooled', fooledCol: 'fooled', fine: 'fine',
     fools: (names) => `Fools these signals: ${names.join(', ')}.`,
     fooledMeans: 'Fooled means the signal rates this trap as good as the spot-on page, or better, at least half of the time.', caught: (n) => `Broken signals found: ${n}`,

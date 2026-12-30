@@ -148,12 +148,20 @@ export function summarize(state) {
   const rows = (order) => order.map((doc, i) => ({
     doc, light: light(i), grades: gradeAt(doc, i), gains: gradeAt(doc, i).map(gain),
   }));
+  const [read, ideal] = [rows(mine), rows(best.order)];
+  // 함정이 앉은 자리에 더 값진 글이 있어야 했다면 걸린 것이다. 가장 좋은 순서에서도 읽히는 함정이 있으므로 읽혔다고 다 세지 않는다.
+  const worth = (row) => row.gains.reduce((sum, x) => sum + x, 0);
+  const fooled = (doc) => {
+    const at = mine.indexOf(doc);
+    return at >= 0 && raw < best.score - 1e-9 && worth(read[at]) < worth(ideal[at]);
+  };
+  const traps = question.docs.flatMap((d, doc) => (d.trap ? [{ id: d.trap, hit: fooled(doc) }] : []));
   const ratio = (x) => (best.score === 0 ? 0 : x / best.score);
   const result = {
     score: ratio(raw), baseline: ratio(lazy), raw, bestRaw: best.score,
-    mine: rows(mine), best: rows(best.order),
-    trapsHit: mine.map((d) => question.docs[d].trap).filter(Boolean),
-    trapsDodged: question.docs.filter((d, i) => d.trap && !mine.includes(i)).map((d) => d.trap),
+    mine: read, best: ideal,
+    trapsHit: traps.filter((x) => x.hit).map((x) => x.id),
+    trapsDodged: traps.filter((x) => !x.hit).map((x) => x.id),
     savedSeconds: state.savedSeconds, spent: state.spent, units: state.units,
   };
   if (rule.kind === 'duo') {

@@ -2,7 +2,7 @@ import { h, gem, icon, ICONS } from './dom.js';
 import { createEye } from './eye.js';
 import { areaChart } from './chart.js';
 import { dcg, idcg, light, ndcg } from '../engine/metrics.js';
-import { CHAPTERS, MAX_TRUST, PACES, STAR_LINES, isOver, mean, reaches, starsFor } from '../engine/session.js';
+import { CHAPTERS, MAX_TRUST, MAX_UNITS, PACES, SECONDS_PER_UNIT, STAR_LINES, isOver, mean, reaches, starsFor } from '../engine/session.js';
 import { SIGNALS, SIGNAL_IDS } from '../engine/signals.js';
 import { TRAPS, campaignDone, chapterStars, isUnlocked, nextChapter } from '../engine/profile.js';
 
@@ -64,7 +64,7 @@ export function introScreen({ t, index, on }) {
   return h('main.panel.intro', null, back(t, on.home), h('h1', null, copy.name), h('p.lead', null, copy.intro),
     added.map((id) => h('p.fresh', null, icon(ICONS[id]), h('span', null, h('strong', null, t.newSignal(t.signals[id].name)),
       `${t.signals[id].what} (${t.game.cost(SIGNALS[id].cost)})`))),
-    added.length && !old.length ? h('p.how', null, t.unitsHow) : null,
+    added.length && !old.length ? h('p.how', null, t.unitsHow(SECONDS_PER_UNIT, MAX_UNITS)) : null,
     h('button.main', { type: 'button', onclick: on.start }, t.start));
 }
 
@@ -201,7 +201,7 @@ function bench(t) {
 
 export function notesScreen({ t, profile, on }) {
   const seen = TRAPS.filter((id) => profile.traps[id]);
-  return h('main.panel.notes', null, back(t, on.home), h('h1', null, t.notes.title),
+  return h('main.panel.notes', null, back(t, on.home), h('h1', null, t.notes.title), h('p.how', null, t.notes.countHow),
     h('ul.traps', null, TRAPS.map((id) => {
       const mine = profile.traps[id];
       const copy = t.traps[id];

@@ -26,6 +26,11 @@ test('아낀 시간은 8초마다 연산 하나가 되고 나머지는 이월된
   assert.equal(addSaved({ units: MAX_UNITS, seconds: 0 }, SECONDS_PER_UNIT * 5).units, MAX_UNITS);
 });
 
+test('연산이 가득 차면 실제로 늘어난 만큼만 받았다고 알린다', () => {
+  assert.deepEqual(addSaved({ units: MAX_UNITS - 1, seconds: 0 }, 33), { units: MAX_UNITS, seconds: 1, earned: 1 });
+  assert.equal(addSaved({ units: MAX_UNITS, seconds: 0 }, 33).earned, 0);
+});
+
 test('신호는 근무가 지나며 늘어나기만 하고, 마지막에는 네 가지가 모두 열린다', () => {
   for (let i = 1; i < CHAPTERS.length; i++) {
     assert.ok(CHAPTERS[i - 1].signals.every((id) => CHAPTERS[i].signals.includes(id)));

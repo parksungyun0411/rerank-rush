@@ -373,6 +373,7 @@ export function mountRound(root, { session, item, t, pace, sound, scoreName, onS
     if (ended || paused === next) return;
     paused = next;
     pauseBox.hidden = !next;
+    for (const part of stage.children) part.inert = next && part !== pauseBox; // 멈춘 동안 초점이 뒤 화면으로 나가지 않게
     stage.classList.toggle('stopped', next);
     drop();
     (next ? pauseBox.querySelector('button') : board).focus({ preventScroll: true });

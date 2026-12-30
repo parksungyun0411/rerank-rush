@@ -21,6 +21,12 @@ test('저장했다가 다시 읽어도 같다', () => {
   assert.deepEqual(parseProfile(JSON.stringify(p)), p);
 });
 
+test('예전에 쌓인 함정 수는 그대로 읽고 그 위에 이어서 센다', () => {
+  const old = parseProfile(JSON.stringify({ traps: { bait: { hit: 4, dodged: 1 } } }));
+  const next = recordRound(old, { trapsHit: [], trapsDodged: ['bait'], caught: null });
+  assert.deepEqual(next.traps, { bait: { hit: 4, dodged: 2 } });
+});
+
 test('모르는 값과 범위를 벗어난 값은 버린다', () => {
   const p = parseProfile(JSON.stringify({
     lang: 'fr', sound: 'loud', pace: 'toString', caught: -3,

@@ -141,6 +141,7 @@ async function campaign(page, pack, how) {
     rounds += scores.length;
     assert.ok(scores.every((x) => x === 1), `${c.id} ${scores}`);
     assert.equal(await page.locator('.end .stars i.on').count(), 3, c.id);
+    assert.equal(await page.locator('.facts dd').last().textContent(), t.end.none, `${c.id} 만점인데 걸린 함정`);
     // 이름은 세 번째 근무 끝에 알려 준다. 그 전의 복사 글에는 나오지 않아야 한다
     if (i < 3) assert.equal((await page.locator('textarea').inputValue()).includes('nDCG'), i === 2, `${c.id} 복사 글`);
     if (i < CHAPTERS.length - 1) await page.locator('.end button.main').click();
@@ -277,10 +278,20 @@ async function others(phone) {
   await mouse.keyboard.press('p');
   await mouse.waitForTimeout(1500);
   assert.ok(await mouse.locator('.veil').isVisible());
+  // 멈춘 동안 Tab 이 뒤 화면으로 빠지지 않는지. 사파리는 기본 설정에서 Option 을 눌러야 단추로 간다
+  const tab = kind === 'webkit' ? 'Alt+Tab' : 'Tab';
+  const reached = new Set();
+  for (const key of [...Array(8).fill(tab), ...Array(8).fill(`Shift+${tab}`)]) {
+    await mouse.keyboard.press(key);
+    reached.add(await mouse.evaluate(() => (document.activeElement.closest('.veil') ? document.activeElement.textContent : document.activeElement === document.body ? '' : `뒤 화면 ${document.activeElement.className}`)));
+  }
+  assert.deepEqual([...reached].filter((x) => x.startsWith('뒤 화면')), []);
+  for (const name of ['resume', 'restart', 'quit']) assert.ok(reached.has(TEXT.ko.game[name]), `멈춤 창의 ${name} 단추에 닿지 못함`);
   await mouse.keyboard.press('p');
+  assert.equal(await mouse.evaluate(() => document.activeElement.id), 'board');
   const began = Date.now();
   await mouse.waitForSelector('.result', { timeout: 60000 });
   const seconds = (Date.now() - began) / 1000;
   assert.ok(seconds > 33 && seconds < 42, `${seconds}초`);
-  log('끌어 옮기기, 멈춤, 시간에 맡긴 첫 판', `${seconds.toFixed(1)}초`);
+  log('끌어 옮기기, 멈춤과 그때의 초점, 시간에 맡긴 첫 판', `${seconds.toFixed(1)}초`);
 }

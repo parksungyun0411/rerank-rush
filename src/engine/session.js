@@ -36,8 +36,8 @@ export function starsFor(mean) {
 
 export function addSaved(bank, seconds) {
   const total = bank.seconds + Math.max(0, seconds);
-  const earned = Math.floor(total / SECONDS_PER_UNIT);
-  return { units: Math.min(MAX_UNITS, bank.units + earned), seconds: total - earned * SECONDS_PER_UNIT, earned };
+  const units = Math.min(MAX_UNITS, bank.units + Math.floor(total / SECONDS_PER_UNIT));
+  return { units, seconds: total % SECONDS_PER_UNIT, earned: units - bank.units };
 }
 
 const slotsFor = (question, slots) => Math.min(slots, question.docs.length - 1);

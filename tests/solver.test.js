@@ -19,6 +19,14 @@ test('모든 근무의 모든 질의는 제한 시간 안에 1.0 으로 풀 수 
   }
 });
 
+test('만점을 받으면 걸린 함정이 없고, 만난 함정은 모두 피한 것으로 남는다', () => {
+  for (const { question, options, name } of chapterItems) {
+    const { trapsHit, trapsDodged } = summarize(solve(question, options).state);
+    assert.deepEqual(trapsHit, [], name);
+    assert.equal(trapsDodged.length, question.docs.filter((d) => d.trap).length, name);
+  }
+});
+
 test('가장 빠른 야간 근무에서도 모든 질의를 1.0 으로 풀 수 있다', () => {
   for (const pack of packs) {
     const size = allQuestions(pack).length;

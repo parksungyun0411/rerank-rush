@@ -44,10 +44,11 @@ export function wordOverlap(terms, doc) {
 
 const jitter = (doc, salt) => (hash(`${doc.t}|${salt}`) % 1000) / 1000;
 
+// 잡음을 더해도 1~99 안에 머문다.
 // intent 가 'any' 면 두 뜻 가운데 가까운 쪽을 쓴다. 뜻이 둘인 질의에서 임베딩은 어느 쪽인지 가려 주지 못한다.
 export function meaningScore(doc, intent) {
   const sim = !Array.isArray(doc.sim) ? doc.sim : intent === 'any' ? Math.max(...doc.sim) : doc.sim[intent];
-  return Math.round([16, 38, 62, 84][sim] + (jitter(doc, `m${intent}`) - 0.5) * 34);
+  return Math.round([18, 39, 61, 82][sim] + (jitter(doc, `m${intent}`) - 0.5) * 34);
 }
 
 export function clickCount(doc) {

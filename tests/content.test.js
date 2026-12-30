@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PACKS, allQuestions } from '../src/content/index.js';
 import { CHAPTERS } from '../src/engine/session.js';
-import { wordOverlap } from '../src/engine/signals.js';
+import { meaningScore, wordOverlap } from '../src/engine/signals.js';
 
 const packs = Object.values(PACKS);
 const each = (fn) => packs.forEach((pack) => allQuestions(pack).forEach((q) => fn(q, pack)));
@@ -168,5 +168,14 @@ test('질의 단어는 질의 문장 안에 있거나, 바뀐 질의에서만 �
 test('화면에 보이는 글에 줄표와 주소, 전화번호, 메일이 없다', () => {
   eachDoc((d, q) => {
     assert.doesNotMatch(`${q.q} ${d.t} ${d.b}`, /[—–]|https?:|@|\d{2,4}-\d{3,4}-\d{4}/, at(q, d));
+  });
+});
+
+test('의미 신호 값은 잡음을 더해도 1에서 99 사이다', () => {
+  eachDoc((d, q) => {
+    for (const intent of Array.isArray(d.sim) ? [0, 1, 'any'] : [0]) {
+      const score = meaningScore(d, intent);
+      assert.ok(score >= 1 && score <= 99, `${at(q, d)} ${score}`);
+    }
   });
 });

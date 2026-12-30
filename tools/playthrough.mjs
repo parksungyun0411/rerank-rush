@@ -2,7 +2,7 @@
 // playwright-core 는 저장소에 넣지 않는다. 임시 폴더에 설치하고 그 경로를 넘긴다.
 //   mkdir -p /tmp/pw && cd /tmp/pw && npm i playwright-core && npx playwright-core install chromium
 //   PLAYWRIGHT=/tmp/pw node tools/playthrough.mjs [--shots]
-// BROWSER=webkit 또는 firefox 를 주면 그 브라우저에서 한국어 전체 근무만 확인한다.
+// BROWSER=webkit 또는 firefox 를 주면 그 브라우저로 같은 점검을 한다. 복사한 글의 내용 비교만 Chromium 에서 한다.
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -12,7 +12,7 @@ import { PACKS, allQuestions } from '../src/content/index.js';
 import { bestOrder } from '../src/engine/metrics.js';
 import { gradesOf, ruleOf } from '../src/engine/round.js';
 import { CHAPTERS } from '../src/engine/session.js';
-import { PROFILE_KEY } from '../src/engine/profile.js';
+import { PROFILE_KEY, TRAPS } from '../src/engine/profile.js';
 import { TEXT } from '../src/ui/i18n.js';
 
 const kind = process.env.BROWSER ?? 'chromium';
@@ -20,7 +20,7 @@ const main = kind === 'chromium';
 const playwright = createRequire(join(process.env.PLAYWRIGHT ?? process.cwd(), 'x.js'))('playwright-core');
 const DOCS = fileURLToPath(new URL('../docs/', import.meta.url));
 const shots = process.argv.includes('--shots');
-const PORT = 4399;
+const PORT = 4397 + ['chromium', 'webkit', 'firefox'].indexOf(kind);
 const URL_ = `http://127.0.0.1:${PORT}/rerank-rush/`;
 const server = await serve(PORT);
 const browser = await playwright[kind].launch();
@@ -47,6 +47,8 @@ async function noOverflow(page, where) {
   assert.ok(extra <= 0, `${where}: 가로로 ${extra}px 넘침`);
   const cut = await page.locator('button, .chips, .where, .stamp').evaluateAll((nodes) => nodes.filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent));
   assert.deepEqual(cut, [], `${where}: 잘린 글자`);
+  const clamped = await page.locator('.card:not(.locked) .title').evaluateAll((nodes) => nodes.filter((e) => e.scrollHeight > e.clientHeight + 2).map((e) => e.textContent));
+  assert.deepEqual(clamped, [], `${where}: 잘린 제목`);
 }
 
 async function question(page, pack) {
@@ -145,6 +147,10 @@ async function campaign(page, pack, how) {
   return rounds;
 }
 
+async function notesFull(page, lang) {
+  assert.ok((await page.locator('.entry').nth(3).textContent()).includes(TEXT[lang].menu.notesSub(TRAPS.length, TRAPS.length)), `${lang} 도감`);
+}
+
 const log = (name, detail = '') => console.log(`통과  ${name}${detail ? `  ${detail}` : ''}`);
 try {
   // 1. 320px 터치 화면, 한국어, 처음부터 마지막 근무까지
@@ -152,7 +158,7 @@ try {
   await noOverflow(phone, '첫 화면');
   log(`${kind} ${browser.version()}, 320px 터치로 한국어 전체 근무`, `${await campaign(phone, PACKS.ko, 'touch')}판 모두 1.00`);
 
-  if (main) await others(phone);
+  await others(phone);
   assert.deepEqual(problems, []);
   log('콘솔 오류와 경고 0, 바깥 요청 0');
 } catch (error) {
@@ -167,11 +173,13 @@ async function others(phone) {
   // 2. 저장이 남아 있는지, 오늘의 질의, 결과 복사
   await phone.reload();
   assert.equal(await phone.locator('.shifts .stars i.on').count(), CHAPTERS.length * 3);
+  await notesFull(phone, 'ko');
   await phone.locator('.entry').nth(1).click();
   await playSession(phone, PACKS.ko, 'touch');
   await phone.locator('.choices button', { hasText: TEXT.ko.copy }).click();
-  const copied = await phone.evaluate(() => navigator.clipboard.readText());
-  assert.match(copied, /오늘의 질의 \d{4}-\d\d-\d\d[\s\S]*nDCG 평균 1\.00[\s\S]*rerank-rush\/$/);
+  await phone.waitForFunction((done) => document.querySelector('.copy-note').textContent === done || !document.querySelector('textarea').hidden, TEXT.ko.copied);
+  const copied = main ? await phone.evaluate(() => navigator.clipboard.readText()) : await phone.locator('textarea').inputValue();
+  assert.match(copied, /오늘의 질의 \d{4}-\d\d-\d\d[\s\S]*\n평균 점수 1\.00[\s\S]*rerank-rush\/$/);
   log('새로 고침 뒤 기록 유지, 오늘의 질의, 결과 복사');
 
   // 3. 야간 근무: 잘하다가 세 번 놓치면 끝난다
@@ -205,25 +213,51 @@ async function others(phone) {
   assert.equal(await phone.locator('.card.locked').count(), 1, '직접 넘기기인데 시간이 흘렀다');
   log('도감 실험대, 설정, 직접 넘기기');
 
-  // 글자가 긴 영어를 320px 에서. 기록을 심어 모든 근무를 열고, 살 수 있는 신호를 다 켠 채로 잘림을 본다
-  await phone.evaluate(([key, ids]) => localStorage.setItem(key, JSON.stringify({ lang: 'en', stars: { en: Object.fromEntries(ids.map((id) => [id, 1])) }, metNdcg: true })), [PROFILE_KEY, CHAPTERS.map((c) => c.id)]);
-  for (const [i, c] of CHAPTERS.entries()) {
-    await phone.reload();
-    await phone.locator('.shifts button').nth(i).click();
-    if (i > 0) {
-      await noOverflow(phone, `영어 ${c.id} 안내`);
-      await phone.locator('.intro button.main').click();
+  // 320px 에서 기록을 심어 모든 근무를 열고, 살 수 있는 신호를 다 켠 채로 잘림을 본다
+  const seeded = (page, lang) => page.evaluate(([key, l, ids]) => localStorage.setItem(key, JSON.stringify({ lang: l, stars: { [l]: Object.fromEntries(ids.map((id) => [id, 1])) }, metNdcg: true })), [PROFILE_KEY, lang, CHAPTERS.map((c) => c.id)]);
+  for (const lang of ['ko', 'en']) {
+    await seeded(phone, lang);
+    for (const [i, c] of CHAPTERS.entries()) {
+      await phone.reload();
+      await phone.locator('.shifts button').nth(i).click();
+      if (i > 0) {
+        await noOverflow(phone, `${lang} ${c.id} 안내`);
+        await phone.locator('.intro button.main').click();
+      }
+      for (const button of await phone.locator('.signal').all()) await button.click();
+      await noOverflow(phone, `${lang} ${c.id} 판`);
     }
-    for (const button of await phone.locator('.signal').all()) await button.click();
-    await noOverflow(phone, `영어 ${c.id} 판`);
   }
-  log('320px 영어 화면에서 잘린 글자 없음');
+  log('320px 에서 신호를 켠 채로 잘린 글자 없음, 한국어와 영어');
+
+  // 작은 휴대전화에서 목록을 내려도 남은 시간과 다음 자리가 보이는지
+  const small = await open({ viewport: { width: 360, height: 640 }, hasTouch: true });
+  await seeded(small, 'ko');
+  await small.reload();
+  await small.locator('.shifts button').nth(3).click();
+  await small.locator('.intro button.main').click();
+  await small.waitForTimeout(300);
+  const dockTop = (await small.locator('.dock').boundingBox()).y;
+  const boxes = await Promise.all((await small.locator('.board .card').all()).map((c) => c.boundingBox()));
+  const seen = boxes.filter((b) => b.y + b.height <= dockTop + 1).length;
+  assert.ok(seen >= 6, `카드 ${seen}장만 보인다`);
+  assert.ok(!(await small.locator('.peek').isVisible()));
+  for (const button of await small.locator('.signal').all()) await button.click();
+  await small.waitForFunction(() => { // 신호를 켜면 카드가 늘어나는 동안 끝 위치가 바뀌므로 볼 때마다 끝까지 내린다
+    window.scrollTo(0, document.body.scrollHeight);
+    return getComputedStyle(document.querySelector('.peek')).display !== 'none';
+  });
+  assert.equal(await small.textContent('.peek b'), '1');
+  log('360x640 에서 보이는 카드', `${seen}/${boxes.length}장, 목록을 내리면 작은 눈`);
 
   // 5. 데스크톱, 영어, 자판만으로 전체 근무
   const desk = await open({ viewport: { width: 1280, height: 800 }, locale: 'en-US' });
   assert.equal(await desk.textContent('h1'), TEXT.en.title);
   await shot(desk, 'menu-en');
   log('데스크톱 자판으로 영어 전체 근무', `${await campaign(desk, PACKS.en, 'keys')}판 모두 1.00`);
+  await desk.reload();
+  await notesFull(desk, 'en');
+  log('근무만 마쳐도 도감 6/6, 한국어와 영어');
 
   // 6. 시간에 맡기기: 시선이 제때 읽고, 끌어 옮기기와 멈춤이 되는지
   const mouse = await open({ viewport: { width: 1100, height: 760 }, reducedMotion: 'reduce' });

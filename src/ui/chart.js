@@ -14,7 +14,7 @@ export function areaChart(rows, { slots, tone, label, splitAt = null, showLight 
     const left = x;
     x += width + GAP;
     return [
-      s('rect.slot', { x: left, y: TOP, width, height: H }),
+      s('rect.room', { x: left, y: TOP, width, height: H }),
       s(`rect.area.${tone}`, { x: left, y: BASE - height, width, height }),
       s('text.num', { x: left + width / 2, y: BASE - height - 4, 'text-anchor': 'middle' }, String(gain(grade))),
       showLight ? s('text.pct', { x: left + width / 2, y: BASE + 12, 'text-anchor': 'middle' }, `${Math.round(light(i) * 100)}%`) : null,

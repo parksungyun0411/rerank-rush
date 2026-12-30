@@ -1,5 +1,9 @@
 // 화면 문구. 두 언어의 열쇠 구조가 같은지는 tests/i18n.test.js 가 확인한다.
 
+// 카드에 붙는 신호 꼬리표는 [앞말, 값, 뒷말]. 좁은 화면에서는 앞뒷말을 숨기고 그림과 값만 보인다.
+const koAge = (m) => (m === 0 ? ['', '이번 달', ''] : m < 12 ? ['', `${m}개월`, ' 전'] : ['', `${Math.floor(m / 12)}년`, ' 전']);
+const enAge = (m) => (m === 0 ? ['', 'this month', ''] : m < 12 ? ['', `${m} mo`, ' ago'] : ['', `${Math.floor(m / 12)} yr`, ' ago']);
+
 const ko = {
   title: '시선보다 먼저',
   tagline: '검색한 사람의 시선이 내려옵니다. 닿기 전에 좋은 글을 위로 올리세요.',
@@ -25,13 +29,14 @@ const ko = {
     finals: { name: '마지막 근무', intro: '지금까지 만난 함정이 모두 나옵니다. 연산을 아껴 쓰세요.' },
   },
   newSignal: (name) => `새 신호: ${name}`,
+  unitsHow: '신호는 연산을 내고 켭니다. 확신이 설 때 "지금 읽기"를 눌러 아낀 시간은 연산으로 돌아와요.',
   signals: {
-    words: { name: '단어', what: '질의 단어가 겹치는 곳', chip: (v) => `겹침 ${v.distinct}/${v.of}, ${v.total}번` },
-    date: { name: '날짜', what: '언제 쓴 글인지' },
-    meaning: { name: '의미', what: '주제가 얼마나 가까운지', chip: (v) => `의미 ${v.score}` },
-    clicks: { name: '클릭', what: '지금까지 눌린 횟수', chip: (v) => `클릭 ${v.count.toLocaleString('ko-KR')}` },
+    words: { name: '단어', what: '질의 단어가 겹치는 곳', chip: (v) => ['겹침 ', `${v.distinct}/${v.of}, ${v.total}번`, ''] },
+    date: { name: '날짜', what: '언제 쓴 글인지', chip: (v) => koAge(v.age) },
+    meaning: { name: '의미', what: '주제가 얼마나 가까운지', chip: (v) => ['의미 ', v.score, ''] },
+    clicks: { name: '클릭', what: '지금까지 눌린 횟수', chip: (v) => ['클릭 ', v.count.toLocaleString('ko-KR'), ''] },
   },
-  age: (m) => (m === 0 ? '이번 달' : m < 12 ? `${m}개월 전` : `${Math.floor(m / 12)}년 전`),
+  age: (m) => koAge(m).join(''),
   game: {
     query: (i, n) => `질의 ${i}/${n}`, queryNight: (i) => `질의 ${i}`,
     units: '연산', trust: '신뢰', points: '점수',
@@ -40,7 +45,7 @@ const ko = {
     paused: '잠깐 멈췄어요', soundOn: '소리 켜짐', soundOff: '소리 꺼짐',
     pick: '글을 누르면 본문이 보여요', hidden: '본문 점검 중이라 읽을 수 없어요',
     cutoff: '여기부터는 읽히지 않아요', locked: '읽힌 글이에요. 더 옮길 수 없어요.',
-    denied: '연산이 모자라요', cost: (n) => `연산 ${n}`, free: '공짜',
+    denied: '연산이 모자라요', cost: (n) => `연산 ${n}`, free: '공짜', bought: '켜짐',
     gauge: (now, max) => `모은 만족 ${now}%, 아직 가능한 최대 ${max}%`,
     reader: ['왼쪽 사람', '오른쪽 사람'], wants: (w) => `${w}`,
     blackout: '본문 점검 중. 신호는 모두 공짜예요.', liar: '신호가 모두 공짜지만 하나는 거꾸로 말해요.',
@@ -57,7 +62,7 @@ const ko = {
     begin: '이 사람은 위에서부터 읽어요. 글을 눌러 본문을 보고, 딱 맞는 글을 맨 위로 올려 보세요.',
     moving: '시선이 내려옵니다. 지나간 자리는 굳고, 아래쪽은 아직 바꿀 수 있어요.',
     light: '위쪽 자리일수록 밝아요. 밝은 자리에 놓인 보석일수록 값이 큽니다.',
-    ready: '확신이 서면 "지금 읽기"로 시선을 당기세요. 아낀 시간은 연산으로 모입니다.',
+    ready: '확신이 서면 "지금 읽기"로 시선을 당기세요. 다 기다릴 필요는 없어요.',
   },
   grades: ['헛걸음', '스침', '쓸 만함', '딱 맞음'],
   traps: {
@@ -150,13 +155,14 @@ const en = {
     finals: { name: 'Last shift', intro: 'Every trap you have met. Spend your compute with care.' },
   },
   newSignal: (name) => `New signal: ${name}`,
+  unitsHow: 'Signals cost compute. Press "Read now" once you are sure, and the time you save comes back as compute.',
   signals: {
-    words: { name: 'Words', what: 'where query words match', chip: (v) => `match ${v.distinct}/${v.of}, ${v.total}x` },
-    date: { name: 'Date', what: 'when it was written' },
-    meaning: { name: 'Meaning', what: 'how close the topic is', chip: (v) => `meaning ${v.score}` },
-    clicks: { name: 'Clicks', what: 'how often it was opened', chip: (v) => `clicks ${v.count.toLocaleString('en-US')}` },
+    words: { name: 'Words', what: 'where query words match', chip: (v) => ['match ', `${v.distinct}/${v.of}, ${v.total}x`, ''] },
+    date: { name: 'Date', what: 'when it was written', chip: (v) => enAge(v.age) },
+    meaning: { name: 'Meaning', what: 'how close the topic is', chip: (v) => ['meaning ', v.score, ''] },
+    clicks: { name: 'Clicks', what: 'how often it was opened', chip: (v) => ['clicks ', v.count.toLocaleString('en-US'), ''] },
   },
-  age: (m) => (m === 0 ? 'this month' : m < 12 ? `${m} mo ago` : `${Math.floor(m / 12)} yr ago`),
+  age: (m) => enAge(m).join(''),
   game: {
     query: (i, n) => `Query ${i}/${n}`, queryNight: (i) => `Query ${i}`,
     units: 'Compute', trust: 'Trust', points: 'Points',
@@ -165,7 +171,7 @@ const en = {
     paused: 'Paused', soundOn: 'Sound on', soundOff: 'Sound off',
     pick: 'Tap a result to read the page', hidden: 'Pages are down for maintenance',
     cutoff: 'Nobody reads past here', locked: 'Already read. It cannot move.',
-    denied: 'Not enough compute', cost: (n) => `Compute ${n}`, free: 'free',
+    denied: 'Not enough compute', cost: (n) => `cost ${n}`, free: 'free', bought: 'on',
     gauge: (now, max) => `Satisfaction ${now}%, still possible ${max}%`,
     reader: ['Left reader', 'Right reader'], wants: (w) => `${w}`,
     blackout: 'Pages are down. All signals are free.', liar: 'All signals are free, but one says the opposite.',
@@ -182,7 +188,7 @@ const en = {
     begin: 'This person reads from the top. Tap a result to see the page, then lift the best one to the top.',
     moving: 'The eye is coming down. Slots it has passed are fixed. Everything below can still move.',
     light: 'Higher slots are brighter. A gem is worth more in a bright slot.',
-    ready: 'Sure of your pick? "Read now" pulls the eye down. Time you save turns into compute.',
+    ready: 'Sure of your pick? "Read now" pulls the eye down. No need to wait it out.',
   },
   grades: ['Dead end', 'Grazes it', 'Useful', 'Spot on'],
   traps: {

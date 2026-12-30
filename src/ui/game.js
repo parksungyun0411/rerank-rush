@@ -6,7 +6,7 @@ import { intentAt, light } from '../engine/metrics.js';
 import { SIGNALS, SIGNAL_IDS, matchRanges } from '../engine/signals.js';
 import { MAX_TRUST, PACES, nightLine } from '../engine/session.js';
 
-const GRID = { locked: 34, plain: 50, chips: 68, cutoff: 24 };
+const GRID = { locked: 34, plain: 46, chips: 54, wrapped: 66, cutoff: 24 };
 
 // 형광펜. 겹치는 구간만 <mark> 로 감싼 조각들을 준다.
 function marked(text, terms) {
@@ -131,10 +131,10 @@ export function mountRound(root, { session, item, t, pace, sound, scoreName, onS
   // 자리 배치. 읽힌 자리는 얇게 접혀 남은 자리가 위로 당겨진다.
   let tops = [], heights = [];
   function arrange() {
-    const open = state.bought.length ? GRID.chips : GRID.plain;
+    const open = (d) => (!state.bought.length ? GRID.plain : cards[d].title.offsetHeight > 26 ? GRID.wrapped : GRID.chips);
     let y = 0;
     tops = [];
-    heights = state.order.map((_, i) => (i < state.locked ? GRID.locked : open));
+    heights = state.order.map((d, i) => (i < state.locked ? GRID.locked : open(d)));
     heights.forEach((height, i) => {
       if (i === state.rule.slots) {
         cutoff.style.transform = `translateY(${y}px)`;
@@ -168,9 +168,9 @@ export function mountRound(root, { session, item, t, pace, sound, scoreName, onS
       node.setAttribute('aria-setsize', state.order.length);
       const doc = question.docs[d];
       title.replaceChildren(...(showWords ? marked(doc.t, query.terms) : [doc.t]));
-      const texts = SIGNAL_IDS.filter((id) => readings[id]).map((id) => [id, id === 'date' ? t.age(readings.date[d].age) : t.signals[id].chip(readings[id][d])]);
-      chips.replaceChildren(...(locked ? [] : texts.map(([id, text]) => h(`span.chip.${id}`, null, text))));
-      const said = locked ? gradesAt(d, i).map((g) => t.grades[g]).join(', ') : texts.map(([, x]) => x).join(', ');
+      const texts = SIGNAL_IDS.filter((id) => readings[id]).map((id) => [id, t.signals[id].chip(readings[id][d])]);
+      chips.replaceChildren(...(locked ? [] : texts.map(([id, [before, value, after]]) => h(`span.chip.${id}`, null, icon(ICONS[id]), h('i', null, before), value, h('i', null, after)))));
+      const said = locked ? gradesAt(d, i).map((g) => t.grades[g]).join(', ') : texts.map(([, parts]) => parts.join('')).join(', ');
       node.setAttribute('aria-label', `${t.game.rank(i + 1)}. ${doc.t}. ${said}`);
       if (locked && !stamp.childElementCount) {
         stamp.replaceChildren(...gradesAt(d, i).map((g) => gem(g)), h('span', null, doc.trap ? t.traps[doc.trap].name : duo ? '' : t.grades[gradesAt(d, i)[0]]));
@@ -198,7 +198,9 @@ export function mountRound(root, { session, item, t, pace, sound, scoreName, onS
       button.classList.toggle('bought', bought);
       button.classList.toggle('poor', !bought && state.units < SIGNALS[id].cost);
       button.setAttribute('aria-pressed', String(bought));
-      button.lastChild.textContent = state.free ? t.game.free : t.game.cost(SIGNALS[id].cost);
+      const label = state.free ? t.game.free : bought ? t.game.bought : t.game.cost(SIGNALS[id].cost);
+      button.lastChild.textContent = label;
+      button.setAttribute('aria-label', `${t.signals[id].name}, ${label}`);
     });
     const { now, max } = progress(state);
     got.style.transform = `scaleX(${now})`;

@@ -64,6 +64,7 @@ export function introScreen({ t, index, on }) {
   return h('main.panel.intro', null, back(t, on.home), h('h1', null, copy.name), h('p.lead', null, copy.intro),
     added.map((id) => h('p.fresh', null, icon(ICONS[id]), h('span', null, h('strong', null, t.newSignal(t.signals[id].name)),
       `${t.signals[id].what} (${t.game.cost(SIGNALS[id].cost)})`))),
+    added.length && !old.length ? h('p.how', null, t.unitsHow) : null,
     h('button.main', { type: 'button', onclick: on.start }, t.start));
 }
 
@@ -75,6 +76,8 @@ export function resultScreen({ t, session, item, state, summary, scoreName, on }
   const result = session.results.at(-1);
   const { slots, after, kind } = state.rule;
   const splitAt = kind === 'shift' ? after : null;
+  // 이 근무에서 더 쓸 곳이 없는 연산은 알리지 않는다
+  const spendable = !isOver(session) && (session.mode === 'night' || (item.options.signals.length > 0 && !item.options.free));
   const column = (rows, r) => rows.map((row) => ({ grade: row.grades[r] }));
   const spoken = (rows, r) => rows.map((row) => t.grades[row.grades[r]]).join(', ');
   const charts = kind === 'duo'
@@ -101,7 +104,7 @@ export function resultScreen({ t, session, item, state, summary, scoreName, on }
       h('div', null, h('h1', null, t.result.words[verdict(summary.score)]), h('p', null, t.result.baseline(two(summary.baseline))))),
     session.mode === 'night' ? h(result.kept ? 'p.verdict' : 'p.verdict.bad', null,
       `${result.kept ? t.result.kept(two(result.line)) : t.result.lost(two(result.line))}. ${t.result.gained(result.points)}. ${t.game.trust} ${session.trust}/${MAX_TRUST}`) : null,
-    result.earned > 0 ? h('p.verdict', null, t.game.earned(result.earned)) : null,
+    result.earned > 0 && spendable ? h('p.verdict', null, t.game.earned(result.earned)) : null,
     h('div.go', null, nextButton),
     h('section.areas', null, charts, h('p.formula', null, formula), h('p.how', null, t.result.how)),
     h('dl.wanted', null, wanted.map(([k, v]) => [h('dt', null, k), h('dd', null, v)])),

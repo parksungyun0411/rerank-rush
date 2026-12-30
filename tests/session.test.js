@@ -145,10 +145,11 @@ test('공유 문구에는 날짜, 평균, 판별 기호, 주소가 들어가고 
   assert.ok(!text.includes(s.queue[0].question.q));
 });
 
-test('nDCG 평균이라는 말은 표준 nDCG 로 채점한 판만 모였을 때 쓴다', () => {
-  const head = (s) => shareText(finishRound(s, summaryWith({ score: 0.9 })), TEXT.ko.share, { pace: 'normal', chapterName: '근무' }).split('\n')[1];
+test('nDCG 평균이라는 말은 이름을 알려 준 뒤, 표준 nDCG 로 채점한 판만 모였을 때 쓴다', () => {
+  const head = (s, metNdcg = true) => shareText(finishRound(s, summaryWith({ score: 0.9 })), TEXT.ko.share, { pace: 'normal', chapterName: '근무', metNdcg }).split('\n')[1];
   const chapter = (id) => startChapter(ko, CHAPTERS.findIndex((c) => c.id === id), 'x');
   assert.match(head(chapter('stuffing')), /^nDCG 평균/);
+  assert.match(head(chapter('stuffing'), false), /^평균 점수/);
   for (const s of [chapter('shifts'), chapter('duos'), startDaily(ko, '2026-12-30')]) assert.match(head(s), /^평균 점수/);
 });
 

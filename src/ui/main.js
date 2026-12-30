@@ -100,7 +100,9 @@ function begin(session) {
 function end(session) {
   const t = text();
   const chapterName = session.mode === 'chapter' ? t.chapters[session.chapterId].name : '';
-  const share = shareText(session, t.share, { pace: profile.pace, chapterName });
+  // 이름을 알려 주는 화면을 먼저 보고 나서 공유 글을 보게 되므로, 그 근무의 글부터 nDCG 라고 적는다.
+  const reveals = session.chapterId === REVEAL_AFTER && !profile.metNdcg;
+  const share = shareText(session, t.share, { pace: profile.pace, chapterName, metNdcg: profile.metNdcg || reveals });
   const before = profile;
   save(recordSession(profile, profile.lang, session, share, profile.pace === 'manual'));
   const best = session.mode === 'night' && profile !== before && profile.night[profile.lang] !== before.night[profile.lang];
@@ -112,7 +114,7 @@ function end(session) {
       on: { home, again: () => restart(session), next: () => intro(session.chapterIndex + 1) },
     }));
   };
-  if (session.chapterId === REVEAL_AFTER && !profile.metNdcg) {
+  if (reveals) {
     save({ ...profile, metNdcg: true });
     show(revealScreen({ t, on: { ok: finale } }));
   } else finale();

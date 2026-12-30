@@ -8,13 +8,13 @@ export const marksOf = (grades) => grades.map((g) => g.map((x) => MARKS[x]).join
 
 const two = (x) => x.toFixed(2);
 
-export function shareText(session, text, { pace, chapterName }) {
+export function shareText(session, text, { pace, chapterName, metNdcg }) {
   const head = session.mode === 'daily' ? `${text.daily} ${session.date}`
     : session.mode === 'night' ? `${text.night} ${text.points(session.points)}`
       : chapterName;
   const rounds = session.mode === 'night' ? session.results.slice(-5) : session.results;
-  // 질의가 바뀌는 판과 두 사람 판은 nDCG 를 바꾼 점수라, 섞인 평균을 nDCG 라고 부르지 않는다.
-  const average = session.queue.every((item) => item.question.kind === 'plain') ? text.averageNdcg : text.average;
+  // 게임에서 이름을 알려 주기 전이거나, nDCG 를 바꾼 점수(질의가 바뀌는 판, 두 사람 판)가 섞이면 nDCG 라고 부르지 않는다.
+  const average = metNdcg && session.queue.every((item) => item.question.kind === 'plain') ? text.averageNdcg : text.average;
   return [
     `${text.title} | ${head}`,
     `${average} ${two(mean(session.results))} (${text.untouched} ${two(mean(session.results, 'baseline'))})`,

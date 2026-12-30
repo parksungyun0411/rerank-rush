@@ -141,6 +141,8 @@ async function campaign(page, pack, how) {
     rounds += scores.length;
     assert.ok(scores.every((x) => x === 1), `${c.id} ${scores}`);
     assert.equal(await page.locator('.end .stars i.on').count(), 3, c.id);
+    // 이름은 세 번째 근무 끝에 알려 준다. 그 전의 복사 글에는 나오지 않아야 한다
+    if (i < 3) assert.equal((await page.locator('textarea').inputValue()).includes('nDCG'), i === 2, `${c.id} 복사 글`);
     if (i < CHAPTERS.length - 1) await page.locator('.end button.main').click();
   }
   assert.ok((await page.textContent('.end')).includes(t.end.allDone));

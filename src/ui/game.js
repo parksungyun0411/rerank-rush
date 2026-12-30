@@ -6,7 +6,7 @@ import { intentAt, light } from '../engine/metrics.js';
 import { SIGNALS, SIGNAL_IDS, matchRanges } from '../engine/signals.js';
 import { MAX_TRUST, PACES, nightLine } from '../engine/session.js';
 
-const GRID = { locked: 34, plain: 46, chips: 54, wrapped: 66, cutoff: 24 };
+const GRID = { locked: 32, plain: 44, chips: 52, wrapped: 66, cutoff: 22, gap: 4 };
 
 // 형광펜. 겹치는 구간만 <mark> 로 감싼 조각들을 준다.
 function marked(text, terms) {
@@ -57,7 +57,9 @@ export function mountRound(root, { session, item, t, pace, sound, scoreName, onS
     liar ? t.game.liar : null, item.mod === 'blackout' ? t.game.blackout : null, duo ? t.game.duo : null,
     session.mode === 'night' ? t.game.line((nightLine(session.index) - (item.mod === 'blackout' ? 0.1 : 0)).toFixed(2)) : null,
   ].filter(Boolean);
-  const ask = h('div.ask', null, icon(ICONS.lens), h('div', null, oldQuery, queryText));
+  // 좁은 화면에서 목록을 내려 시선이 안 보이면, 돋보기 자리에 작은 눈이 남은 시간과 다음 자리를 보여 준다
+  const peekEye = createEye(), peekRank = h('b');
+  const ask = h('div.ask', null, h('span.lens', { 'aria-hidden': 'true' }, icon(ICONS.lens), h('span.peek', null, peekEye.node, peekRank)), h('div', null, oldQuery, queryText));
   const eyes = duo ? [createEye(), createEye({ variant: 1 })] : [createEye()];
   const wants = duo ? h('ul.wants', null, question.wants.map((w, r) => h('li', null, h(`i.iris-key.v${r}`), h('span', null, w)))) : null;
 
@@ -141,7 +143,7 @@ export function mountRound(root, { session, item, t, pace, sound, scoreName, onS
         y += GRID.cutoff;
       }
       tops[i] = y;
-      y += height + 5;
+      y += height + GRID.gap;
     });
     board.style.height = `${y}px`;
   }
@@ -236,6 +238,9 @@ export function mountRound(root, { session, item, t, pace, sound, scoreName, onS
       eye.remain(done ? 0 : ratio);
       eye.look(130, at - y);
     });
+    peekEye.remain(done ? 0 : ratio);
+    peekRank.textContent = Math.min(state.locked, state.rule.slots - 1) + 1;
+    stage.classList.toggle('away', board.getBoundingClientRect().top + y < ask.getBoundingClientRect().bottom - 8);
     const left = Math.ceil(state.timer);
     if (!state.manual && !state.waiting && left <= 3 && left >= 1 && left !== lastTick) play('tick');
     lastTick = left;
@@ -402,7 +407,7 @@ export function mountRound(root, { session, item, t, pace, sound, scoreName, onS
   function leave(then) {
     cancelAnimationFrame(frame);
     timers.forEach(clearTimeout);
-    eyes.forEach((e) => e.stop());
+    [...eyes, peekEye].forEach((e) => e.stop());
     window.removeEventListener('keydown', onKey);
     window.removeEventListener('pointermove', onMove);
     window.removeEventListener('pointerup', drop);

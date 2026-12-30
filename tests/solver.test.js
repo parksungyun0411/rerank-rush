@@ -85,3 +85,14 @@ test('알맞은 신호는 점수를 올리고, 속는 신호는 점수를 내린
     }
   }
 });
+
+test('살 수 있는 신호 하나만 믿어서는 어느 근무에서도 별 세 개를 받지 못한다', () => {
+  for (const pack of packs) {
+    for (const c of CHAPTERS) {
+      for (const id of c.signals) {
+        const score = signalOnly(pack, c, id);
+        assert.ok(score < STAR_LINES[2], `${pack.lang} ${c.id} ${id} ${score.toFixed(2)}`);
+      }
+    }
+  }
+});

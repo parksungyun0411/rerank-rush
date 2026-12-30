@@ -18,7 +18,7 @@ export const homonym = (t, b, age, pop) => doc(0, 0, 'homonym', t, b, age, pop);
 export const negation = (t, b, age, pop) => doc(0, 3, 'negation', t, b, age, pop);
 export const bait = (t, b, age, pop = 3) => doc(0, 2, 'bait', t, b, age, pop);
 export const stale = (g, t, b, age, pop) => doc(g, 3, 'stale', t, b, age, pop);
-export const offside = (g, t, b, age, pop) => doc(g, 2, 'offside', t, b, age, pop);
+export const offside = (g, t, b, age, pop) => doc(g, 3, 'offside', t, b, age, pop);
 
 // shift, duo 질의에 섞는 함정. 두 의도 모두에 쓸모없다.
 export const both = (d) => ({ ...d, g: [d.g, d.g], sim: [d.sim, d.sim] });

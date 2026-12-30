@@ -6,10 +6,10 @@ import { hash } from './rng.js';
 //   meaning 주제가 얼마나 가까운가(임베딩 유사도 흉내. 글에 적어 둔 sim 값에 잡음을 섞는다)
 //   clicks  지금까지 몇 번 눌렸는가
 export const SIGNALS = {
-  words: { cost: 1, fooledBy: ['stuff', 'homonym', 'negation'] },
-  date: { cost: 1, fooledBy: ['stuff', 'homonym', 'negation', 'bait'] },
-  meaning: { cost: 3, fooledBy: ['negation', 'stale'] },
-  clicks: { cost: 2, fooledBy: ['bait', 'stale'] },
+  words: { cost: 1, fooledBy: ['stuff', 'stale', 'homonym', 'negation', 'bait', 'offside'] },
+  date: { cost: 1, fooledBy: ['stuff', 'homonym', 'negation', 'bait', 'offside'] },
+  meaning: { cost: 3, fooledBy: ['stale', 'negation', 'offside'] },
+  clicks: { cost: 2, fooledBy: ['stale', 'homonym', 'negation', 'bait'] },
 };
 export const SIGNAL_IDS = Object.keys(SIGNALS);
 

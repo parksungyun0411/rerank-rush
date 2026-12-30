@@ -1,9 +1,9 @@
 // 균형 점검표. 실행: node tools/balance.mjs
-//   1) 신호 하나만 믿고 줄 세웠을 때의 평균 점수(근무별)
+//   1) 그 근무에서 살 수 있는 신호 하나만 믿고 줄 세웠을 때의 평균 점수
 //   2) 사람에 가깝게 흉내 낸 플레이어의 평균 점수(읽는 속도별, 느린 쪽이 신호 하나를 사서 그대로 믿을 때)
 import { PACKS } from '../src/content/index.js';
 import { CHAPTERS, startChapter } from '../src/engine/session.js';
-import { SIGNAL_IDS, orderBySignal } from '../src/engine/signals.js';
+import { orderBySignal } from '../src/engine/signals.js';
 import { gradesOf, ruleOf, summarize } from '../src/engine/round.js';
 import { scoreOrder } from '../src/engine/metrics.js';
 import { playLikeHuman } from './bots.mjs';
@@ -49,7 +49,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       const speed = READING[pack.lang];
       const cells = [
         `그대로 ${lazyMean(pack, i).toFixed(2)}`,
-        ...SIGNAL_IDS.map((id) => `${id} ${signalOnly(pack, chapter, id).toFixed(2)}`),
+        ...chapter.signals.map((id) => `${id} ${signalOnly(pack, chapter, id).toFixed(2)}`),
         `느림 ${humanMean(pack, i, { charsPerSecond: speed.slow }).toFixed(2)}`,
         `보통 ${humanMean(pack, i, { charsPerSecond: speed.normal }).toFixed(2)}`,
         ...chapter.signals.map((id) => `+${id} ${humanMean(pack, i, { charsPerSecond: speed.slow, buy: [id] }).toFixed(2)}`),

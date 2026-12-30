@@ -1,4 +1,4 @@
-import { ok, two, stuff, homonym, negation, bait, stale, both, plain, shift, duo } from './build.js';
+import { ok, two, stuff, homonym, negation, bait, stale, offside, both, plain, shift, duo } from './build.js';
 
 // Every query and page here is made up. No real person, company, brand or institution is meant.
 // 영어 화면용 질의 묶음. 한국어 묶음의 번역이 아니라 같은 함정을 영어에 맞게 새로 쓴 것이다.
@@ -92,7 +92,7 @@ const homonyms = [
     ok(3, 'Length and weight for your swing', 'Stand it by your leg and hold it out for a count of ten. Table by height.', 27, 2),
     ok(2, 'Wood or metal?', 'How each one hits. Nothing about size.', 12, 1),
     ok(2, 'Grip tape and handle width', 'Only about the handle.', 9, 1),
-    ok(1, 'Batting practice at home', 'Drills with a pillow.', 15, 2),
+    offside(1, 'Where to choose a bat near you', 'Opening hours of sports shops. Nothing on size.', 15, 1),
     homonym('How bats choose a cave', 'A bat looks for warm, still air and a high ceiling.', 20, 2),
     homonym('Choose a bat box for the garden', 'Where the small flying guests like to sleep.', 5, 2),
     homonym('Choose your bat costume', 'Wings, ears and a cape for the party.', 2, 3),
@@ -101,7 +101,7 @@ const homonyms = [
     ok(3, 'Paper stuck inside the printer', 'Power off, open the back, pull with both hands. Pictures for each step.', 11, 2),
     ok(3, 'Sheet caught in the rollers', 'How to clear it without tearing, and why it keeps happening.', 23, 1),
     ok(2, 'Which paper feeds best', 'Helps next time. It will not free a stuck sheet.', 10, 1),
-    ok(1, 'Reading printer lights', 'What each blinking light means.', 14, 2),
+    offside(1, 'What it costs to clear a jam', 'Repair prices by printer. No steps to follow.', 14, 1),
     homonym('Clear strawberry jam', 'Strain it twice for a jam you can see through.', 18, 2),
     homonym('Clear a traffic jam', 'How crews open a lane after a crash.', 4, 3),
     homonym('Jam session, clear sound', 'Placing microphones for a loud band.', 8, 0),
@@ -110,7 +110,7 @@ const homonyms = [
     ok(3, 'Paper bird in eighteen steps', 'Start from a square. A drawing for every fold.', 33, 2),
     ok(2, 'Folds every beginner needs', 'Valley, mountain, squash. The bird itself is not shown.', 17, 1),
     ok(2, 'A thousand birds on a string', 'How to hang them once they are made.', 16, 1),
-    ok(1, 'Choosing square paper', 'Weight and colour.', 20, 1),
+    offside(1, 'Fold a crane: class times', 'Rooms and fees for an evening paper class.', 20, 1),
     homonym('Fold-away crane for small sites', 'Lifts two tons and folds into a truck.', 6, 1),
     homonym('How a crane folds its wings', 'Watching tall birds at the lake.', 10, 2),
     homonym('Crane driver licence', 'The fold in the form goes on the left.', 38, 1),
@@ -322,7 +322,7 @@ const finals = [
     ok(3, 'Count the top more than the bottom', 'Grade each page, discount by position, divide by the best order. It is called nDCG.', 26, 1),
     ok(2, 'How far down is the first hit?', 'Looks at the first right page only. The rest is ignored.', 33, 1),
     ok(2, 'How many of the ten were right?', 'Counts hits but ignores their order.', 29, 2),
-    ok(1, 'Advice for people who grade pages', 'How to give the same page the same grade twice.', 17, 1),
+    offside(1, 'Search ranking graders wanted', 'A part-time job grading pages. Not how scores are made.', 17, 1),
     stuff('Search ranking search score top', 'Search ranking score search ranking boost search call.', 1, 1),
     bait('Score any ranking with one number', 'The number is behind a paywall.', 2),
     homonym('Search the talent show score sheet', 'Look up what the judges gave each singer.', 5, 2),

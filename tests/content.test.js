@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PACKS, allQuestions } from '../src/content/index.js';
+import { TRAPS } from '../src/engine/profile.js';
 import { CHAPTERS } from '../src/engine/session.js';
-import { meaningScore, wordOverlap } from '../src/engine/signals.js';
+import { SIGNALS, SIGNAL_IDS, meaningScore, wordOverlap } from '../src/engine/signals.js';
 
 const packs = Object.values(PACKS);
 const each = (fn) => packs.forEach((pack) => allQuestions(pack).forEach((q) => fn(q, pack)));
@@ -178,4 +179,40 @@ test('의미 신호 값은 잡음을 더해도 1에서 99 사이다', () => {
       assert.ok(score >= 1 && score <= 99, `${at(q, d)} ${score}`);
     }
   });
+});
+
+test('두 언어 모두 근무만 끝까지 해도 여섯 함정을 다 만난다', () => {
+  for (const pack of packs) {
+    const met = new Set(Object.values(pack.chapters).flat().flatMap((q) => q.docs.map((d) => d.trap)).filter(Boolean));
+    assert.deepEqual([...met].sort(), [...TRAPS].sort(), pack.lang);
+    const last = new Set(pack.chapters.finals.flatMap((q) => q.docs.map((d) => d.trap)).filter(Boolean));
+    assert.equal(last.size, TRAPS.length, `${pack.lang} 마지막 근무`);
+  }
+});
+
+// 도감의 속음 표는 이 표시(fooledBy)를 그대로 그린다. 글을 고쳐 표가 거짓이 되면 여기서 걸린다.
+test('속는 함정 표시는 실제 글과 맞다: 함정 글을 딱 맞는 글만큼 좋게 보는 일이 절반 이상일 때만 속음이다', () => {
+  const pick = (x, i) => (Array.isArray(x) ? x[i] : x);
+  const looks = {
+    words: (d, terms) => wordOverlap(terms, d).value, date: (d) => -d.age, meaning: (d, _, i) => pick(d.sim, i), clicks: (d) => d.pop,
+  };
+  for (const id of SIGNAL_IDS) {
+    const tally = Object.fromEntries(TRAPS.map((trap) => [trap, { won: 0, of: 0 }]));
+    for (const q of packs.flatMap(allQuestions)) {
+      for (const i of q.kind === 'plain' ? [0] : [0, 1]) {
+        const value = (d) => looks[id](d, q.kind === 'shift' && i === 1 ? q.shift.terms : q.terms, i);
+        const best = q.docs.filter((d) => pick(d.g, i) === 3).map(value);
+        for (const d of q.docs.filter((x) => x.trap)) {
+          for (const b of best) {
+            tally[d.trap].won += value(d) > b ? 1 : value(d) === b ? 0.5 : 0;
+            tally[d.trap].of += 1;
+          }
+        }
+      }
+    }
+    for (const trap of TRAPS) {
+      const rate = tally[trap].won / tally[trap].of;
+      assert.equal(SIGNALS[id].fooledBy.includes(trap), rate >= 0.5, `${id} ${trap} ${rate.toFixed(2)}`);
+    }
+  }
 });

@@ -339,9 +339,12 @@ export function mountRound(root, { session, item, t, pace, sound, scoreName, onS
     drag = null;
   }
 
+  // 한글 입력 상태에서는 P 자리의 글자가 'ㅔ' 로 들어온다. 로마자가 아니면 자판의 자리로 본다.
+  const isPauseKey = (e) => e.key === 'Escape' || (/^[a-z]$/i.test(e.key) ? e.key.toLowerCase() === 'p' : e.code === 'KeyP');
+
   function onKey(e) {
     if (paused) {
-      if (e.key === 'Escape' || e.key.toLowerCase() === 'p') setPaused(false);
+      if (isPauseKey(e)) setPaused(false);
       return;
     }
     if (ended || e.metaKey || e.ctrlKey || e.altKey) return;
@@ -366,7 +369,7 @@ export function mountRound(root, { session, item, t, pace, sound, scoreName, onS
     } else if (/^[1-4]$/.test(e.key)) {
       const id = item.options.signals[Number(e.key) - 1];
       if (id) dispatch({ type: 'signal', id });
-    } else if (e.key === 'Escape' || e.key.toLowerCase() === 'p') setPaused(true);
+    } else if (isPauseKey(e)) setPaused(true);
   }
 
   function setPaused(next) {

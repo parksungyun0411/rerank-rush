@@ -162,6 +162,7 @@ try {
   log(`${kind} ${browser.version()}, 320px 터치로 한국어 전체 근무`, `${await campaign(phone, PACKS.ko, 'touch')}판 모두 1.00`);
 
   await others(phone);
+  await focusAndTabs();
   assert.deepEqual(problems, []);
   log('콘솔 오류와 경고 0, 바깥 요청 0');
 } catch (error) {
@@ -294,4 +295,67 @@ async function others(phone) {
   const seconds = (Date.now() - began) / 1000;
   assert.ok(seconds > 33 && seconds < 42, `${seconds}초`);
   log('끌어 옮기기, 멈춤과 그때의 초점, 시간에 맡긴 첫 판', `${seconds.toFixed(1)}초`);
+}
+
+// 7. 한글 입력 상태의 P, 설정을 바꾼 뒤의 초점, 탭 두 개를 번갈아 쓰기
+async function focusAndTabs() {
+  const page = await open({ viewport: { width: 1100, height: 760 }, reducedMotion: 'reduce' });
+  const focused = () => page.evaluate(() => document.activeElement.textContent);
+  const { settings } = TEXT.ko;
+  const press = async (target, name) => {
+    await target.locator('.settings button', { hasText: name }).focus();
+    await target.keyboard.press('Enter');
+  };
+  await page.locator('.entry').nth(4).click();
+  for (const name of [settings.off, settings.on, settings.paces.manual, settings.paces.normal, 'English', '한국어']) {
+    await press(page, name);
+    assert.equal(await focused(), name, '설정을 바꾼 뒤 초점을 잃음');
+    assert.equal(await page.evaluate(() => document.activeElement.getAttribute('aria-pressed')), 'true');
+  }
+  await page.locator('.back').click();
+  for (const name of ['English', '한국어']) {
+    await page.locator('.menu button', { hasText: name }).focus();
+    await page.keyboard.press('Enter');
+    assert.ok(['English', '한국어'].includes(await focused()), '첫 화면에서 언어를 바꾼 뒤 초점을 잃음');
+  }
+  // 입력기를 켤 수는 없으니, 한글 입력 상태에서 브라우저가 넘기는 것과 같은 이벤트를 만들어 보낸다
+  await page.locator('.entry').first().click();
+  await page.waitForSelector('.board');
+  const korean = () => page.evaluate(() => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'ㅔ', code: 'KeyP', bubbles: true, cancelable: true })));
+  await korean();
+  assert.ok(await page.locator('.veil').isVisible(), '한글 입력 상태에서 P 로 멈추지 않음');
+  await korean();
+  assert.ok(!(await page.locator('.veil').isVisible()), '한글 입력 상태에서 P 로 이어지지 않음');
+  log('한글 입력 상태의 P, 설정과 언어를 바꾼 뒤의 초점');
+
+  // 근무 도중에 다른 탭에서 설정을 바꿔도 그 근무는 하던 대로 끝나고, 두 탭의 기록과 설정이 모두 남는다
+  await page.reload();
+  const other = await page.context().newPage();
+  await other.goto(URL_);
+  const stored = () => page.evaluate((key) => JSON.parse(localStorage.getItem(key)), PROFILE_KEY);
+  await page.locator('.entry').first().click();
+  await playSession(page, PACKS.ko, 'keys', {
+    async onStart() {
+      await other.locator('.entry').nth(4).click();
+      for (const name of [settings.off, settings.paces.manual, 'English']) await press(other, name);
+      await other.locator('.back').click();
+    },
+  });
+  const [first] = CHAPTERS;
+  assert.ok((await page.textContent('.end')).includes(TEXT.ko.chapters[first.id].name), '근무 도중에 말이 바뀜');
+  const { lang, sound, pace, stars, untimed } = await stored();
+  assert.deepEqual({ lang, sound, pace, ko: Object.keys(stars.ko), en: Object.keys(stars.en), untimed: untimed.ko }, { lang: 'en', sound: false, pace: 'manual', ko: [first.id], en: [], untimed: {} });
+  await page.locator('.back').click();
+  assert.equal(await page.textContent('h1'), TEXT.en.title);
+  await page.locator('.menu button', { hasText: '한국어' }).click();
+  await other.waitForFunction((title) => document.querySelector('h1').textContent === title, TEXT.ko.title);
+  assert.ok(await other.locator('.shifts button').nth(1).isEnabled(), '다른 탭에서 연 근무가 잠겨 있음');
+  // 한 탭에서 지운 기록을 다른 탭이 되살리지 않는다
+  await other.locator('.entry').nth(4).click();
+  await other.locator('button', { hasText: settings.reset }).click();
+  await other.locator('button', { hasText: settings.resetYes }).click();
+  await page.locator('.entry').nth(4).click();
+  await press(page, settings.off);
+  assert.deepEqual((await stored()).stars, { ko: {}, en: {} });
+  log('탭 두 개의 기록과 설정');
 }

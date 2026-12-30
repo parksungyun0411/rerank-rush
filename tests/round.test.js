@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createRound, step, summarize, visibleSignals, SHIFT_GRACE, currentQuery } from '../src/engine/round.js';
+import { createRound, progress, step, summarize, visibleSignals, SHIFT_GRACE, currentQuery } from '../src/engine/round.js';
 import { matchRanges, readSignal, wordOverlap } from '../src/engine/signals.js';
 import { PACKS } from '../src/content/index.js';
 
@@ -147,6 +147,22 @@ test('결과의 자리별 넓이를 더하면 점수가 된다', () => {
 test('손대지 않으면 점수가 1차 검색 점수와 같다', () => {
   const r = summarize(tick(createRound(plainQ, base), 1000));
   assert.equal(r.score, r.baseline);
+});
+
+test('모은 만족은 늘기만 하고 가능한 최대는 줄기만 하다가, 끝에서 점수로 만난다', () => {
+  for (const q of [plainQ, shiftQ, duoQ]) {
+    let s = createRound(q, base);
+    let last = progress(s);
+    assert.deepEqual([last.now, last.max], [0, 1]);
+    while (s.phase === 'play') {
+      s = step(s, { type: 'readNow' });
+      const next = progress(s);
+      assert.ok(next.now >= last.now - 1e-9 && next.max <= last.max + 1e-9);
+      last = next;
+    }
+    const { score } = summarize(s);
+    assert.ok(Math.abs(last.now - score) < 1e-9 && Math.abs(last.max - score) < 1e-9);
+  }
 });
 
 test('형광펜은 겹치는 구간을 합치고 대소문자를 가리지 않는다', () => {

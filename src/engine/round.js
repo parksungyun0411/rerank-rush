@@ -127,6 +127,15 @@ export function visibleSignals(state) {
   ]));
 }
 
+// 지금까지 모은 만족과, 남은 자리를 가장 잘 채웠을 때의 만족(둘 다 최선 대비 비율)
+export function progress(state) {
+  const { rule, question } = state;
+  const grades = gradesOf(question);
+  const read = state.order.slice(0, state.locked);
+  const best = bestOrder(rule, grades).score;
+  return { now: rawScore(rule, grades, read) / best, max: bestOrder(rule, grades, read).score / best };
+}
+
 // 끝난 판을 채점하고 결과 화면이 그릴 재료를 만든다.
 export function summarize(state) {
   const { rule, question } = state;

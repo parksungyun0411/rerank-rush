@@ -27,8 +27,11 @@ export const CHAPTERS = [
 
 export const PACES = { calm: 1.6, normal: 1, hasty: 0.72, manual: 1 };
 
+// 화면에 두 자리로 보이는 값으로 판정한다. 0.95 로 보이는데 0.95 기준에 못 미치는 일이 없게.
+export const reaches = (score, line) => Math.round(score * 100) >= Math.round(line * 100);
+
 export function starsFor(mean) {
-  return STAR_LINES.filter((line) => mean >= line - 1e-9).length;
+  return STAR_LINES.filter((line) => reaches(mean, line)).length;
 }
 
 export function addSaved(bank, seconds) {
@@ -114,13 +117,13 @@ export function finishRound(session, summary, { caught = null } = {}) {
 
   // 본문을 못 읽는 판은 확인할 길이 적으니 기준을 낮춘다.
   const line = nightLine(session.index) - (result.mod === 'blackout' ? 0.1 : 0);
-  const kept = summary.score >= line - 1e-9;
-  const streak = summary.score >= 0.95 ? session.streak + 1 : 0;
+  const kept = reaches(summary.score, line);
+  const streak = reaches(summary.score, 0.95) ? session.streak + 1 : 0;
   const healed = streak > 0 && streak % 3 === 0;
   result.line = line;
   result.kept = kept;
   result.points = Math.round(summary.score * 1000)
-    + (summary.score >= 0.9 ? Math.floor(summary.savedSeconds) * 10 : 0)
+    + (reaches(summary.score, 0.9) ? Math.floor(summary.savedSeconds) * 10 : 0)
     + (caught ? 200 : 0);
   return {
     ...next, streak,

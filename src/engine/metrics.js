@@ -35,9 +35,10 @@ export function rawScore(rule, grades, order) {
 export const intentAt = (rule, index) => (rule.kind === 'shift' && index >= rule.after ? 1 : 0);
 
 // 가능한 최선의 순서를 전부 뒤져서 찾는다. 등급이 같은 글은 서로 바꿔도 점수가 같으니 한 번만 본다.
-export function bestOrder(rule, grades) {
-  const used = new Array(grades.length).fill(false);
-  const order = [];
+// prefix 를 주면 앞자리를 그렇게 굳힌 채 나머지만 고른다.
+export function bestOrder(rule, grades, prefix = []) {
+  const used = grades.map((_, d) => prefix.includes(d));
+  const order = [...prefix];
   let best = { score: -1, order: [] };
   const depth = Math.min(rule.slots, grades.length);
   const visit = () => {

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  chapterStars, emptyProfile, isUnlocked, nextChapter, parseProfile, recordRound, recordSession, campaignDone,
+  chapterStars, dailyRecord, emptyProfile, isNightBest, isUnlocked, nextChapter, parseProfile, recordRound, recordSession, campaignDone,
 } from '../src/engine/profile.js';
 import { CHAPTERS } from '../src/engine/session.js';
 
@@ -58,7 +58,30 @@ test('오늘의 질의는 첫 기록만 남긴다', () => {
   const day = (score) => ({ mode: 'daily', date: '2026-12-30', results: [{ score }] });
   let p = recordSession(emptyProfile(), 'ko', day(0.5), 'a');
   p = recordSession(p, 'ko', day(1), 'b');
-  assert.deepEqual(p.daily['ko|2026-12-30'], { mean: 0.5, share: 'a' });
+  assert.deepEqual(dailyRecord(p, 'ko', '2026-12-30'), { mean: 0.5, share: 'a' });
+  assert.equal(dailyRecord(p, 'ko', '2026-12-31'), undefined);
+  assert.equal(dailyRecord(p, 'en', '2026-12-30'), undefined);
+});
+
+test('야간 근무의 새 최고 기록은 첫 판이거나 전보다 점수가 높을 때뿐이고, 저장되는 기록도 그때만 바뀐다', () => {
+  const night = (points, rounds = 5) => ({ mode: 'night', points, results: Array(rounds).fill({ score: 0.8 }) });
+  const p = recordSession(emptyProfile(), 'ko', night(1000), '');
+  const again = parseProfile(JSON.stringify(p)); // 저장소에서 다시 읽으면 값이 같아도 다른 객체다
+  for (const [name, before, points, best] of [
+    ['첫 판', emptyProfile(), 0, true], ['더 높음', again, 1001, true], ['같음', again, 1000, false], ['더 낮음', again, 999, false],
+  ]) {
+    assert.equal(isNightBest(before, 'ko', night(points)), best, name);
+    assert.equal(recordSession(before, 'ko', night(points, 9), '').night.ko.points, best ? points : 1000, name);
+  }
+  assert.equal(isNightBest(again, 'en', night(1)), true, '언어마다 따로 센다');
+});
+
+test('야간 근무도 같은 점수면 시간을 지킨 기록이 남는다', () => {
+  const night = { mode: 'night', points: 1000, results: [{ score: 1 }] };
+  const manual = recordSession(emptyProfile(), 'ko', night, '', true);
+  const timed = recordSession(manual, 'ko', night, '', false);
+  assert.equal(timed.night.ko.untimed, false);
+  assert.equal(recordSession(timed, 'ko', night, '', true).night.ko.untimed, false);
 });
 
 test('모든 근무에서 별을 받으면 완주다', () => {

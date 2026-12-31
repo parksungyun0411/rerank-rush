@@ -4,7 +4,7 @@ import { areaChart } from './chart.js';
 import { dcg, idcg, light, ndcg } from '../engine/metrics.js';
 import { CHAPTERS, MAX_TRUST, MAX_UNITS, PACES, SECONDS_PER_UNIT, STAR_LINES, isOver, mean, reaches, starsFor } from '../engine/session.js';
 import { SIGNALS, SIGNAL_IDS } from '../engine/signals.js';
-import { TRAPS, campaignDone, chapterStars, isUnlocked, nextChapter } from '../engine/profile.js';
+import { TRAPS, campaignDone, chapterStars, dailyRecord, isUnlocked, nextChapter } from '../engine/profile.js';
 
 export const DAILY_AFTER = 'first';
 export const NIGHT_AFTER = 'duos';
@@ -18,7 +18,7 @@ const back = (t, go) => h('button.back', { type: 'button', onclick: go }, icon('
 export function menuScreen({ t, lang, profile, date, on }) {
   const at = nextChapter(profile, lang);
   const fresh = Object.keys(profile.stars[lang]).length === 0;
-  const daily = profile.daily[`${lang}|${date}`];
+  const daily = dailyRecord(profile, lang, date);
   const night = profile.night[lang];
   const met = TRAPS.filter((id) => profile.traps[id]).length;
   const cleared = (id) => chapterStars(profile, lang, id) > 0;
@@ -156,7 +156,7 @@ export function endScreen({ t, lang, session, profile, share, best, practice, on
     session.mode === 'night'
       ? h('p.big', null, h('b', null, String(session.points)), best ? h('span', null, t.end.nightBest) : null)
       : h('p.big', null, h('b', null, two(score)), starRow(stars, t)),
-    chapter && stars < 3 ? h('p', null, stars === 0 ? t.end.failed : t.end.nextStar(two(STAR_LINES[stars]))) : null,
+    chapter && stars < 3 ? h('p', null, stars === 0 && !last && !canGo ? t.end.failed : t.end.nextStar(two(STAR_LINES[stars]))) : null,
     practice ? h('p', null, t.end.dailyAgain) : null,
     last && stars > 0 && campaignDone(profile, lang) ? h('p', null, t.end.allDone) : null,
     h('dl.facts', null,

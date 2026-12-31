@@ -4,7 +4,7 @@ import { mountRound } from './game.js';
 import { endScreen, introScreen, menuScreen, notesScreen, resultScreen, revealScreen, settingsScreen } from './screens.js';
 import { PACKS } from '../content/index.js';
 import { advance, currentItem, finishRound, startChapter, startDaily, startNight } from '../engine/session.js';
-import { PROFILE_KEY, emptyProfile, parseProfile, recordRound, recordSession } from '../engine/profile.js';
+import { PROFILE_KEY, dailyRecord, emptyProfile, isNightBest, parseProfile, recordRound, recordSession } from '../engine/profile.js';
 import { localDate, shareText } from '../engine/share.js';
 import { openStore } from '../engine/store.js';
 
@@ -130,14 +130,13 @@ function end(session) {
   const share = shareText(session, t.share, { pace: setup.pace, chapterName, metNdcg: profile.metNdcg || reveals });
   const { lang, pace } = setup;
   refresh();
-  const before = profile;
+  const best = session.mode === 'night' && isNightBest(profile, lang, session);
+  const first = session.mode === 'daily' ? dailyRecord(profile, lang, session.date) : undefined;
   save((latest) => recordSession(latest, lang, session, share, pace === 'manual'));
-  const best = session.mode === 'night' && profile.night[lang] !== before.night[lang];
-  const practice = session.mode === 'daily' && Boolean(before.daily[`${lang}|${session.date}`]);
   const finale = () => {
     play(session.mode === 'night' ? 'over' : 'win');
     show(endScreen({
-      t, lang, session, profile, share, best, practice,
+      t, lang, session, profile, share: first?.share || share, best, practice: Boolean(first),
       on: { home, again: () => restart(session), next: () => intro(session.chapterIndex + 1) },
     }));
   };
@@ -182,6 +181,11 @@ window.addEventListener('storage', (e) => {
   refresh();
   if (root.querySelector('.menu')) home();
   else if (root.querySelector('.settings')) settings();
+});
+
+// Enter 를 누르고 있으면 브라우저가 단추를 잇달아 누른다. "지금 읽기"는 되돌릴 수 없으니 누른 만큼만 먹게 한다.
+window.addEventListener('keydown', (e) => {
+  if (e.repeat && e.key === 'Enter') e.preventDefault();
 });
 
 home();

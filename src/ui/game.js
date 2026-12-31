@@ -344,6 +344,7 @@ export function mountRound(root, { session, item, t, pace, sound, scoreName, onS
   const isPauseKey = (e) => e.key === 'Escape' || (/^[a-z]$/i.test(e.key) ? e.key.toLowerCase() === 'p' : e.code === 'KeyP');
 
   function onKey(e) {
+    if (e.repeat && isPauseKey(e)) return; // 누르고 있으면 멈춤과 이어 하기가 번갈아 걸린다
     if (paused) {
       if (isPauseKey(e)) setPaused(false);
       return;

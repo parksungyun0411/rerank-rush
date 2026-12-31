@@ -189,7 +189,7 @@ button.danger { background: var(--bad); color: var(--ink); }
 .chip i { font-style: normal; white-space: pre; }
 .chip .icon { display: none; width: 12px; height: 12px; margin-right: 3px; vertical-align: -2px; }
 .card.dark { background: #46556d; color: #eef2f8; }
-.card.dark .chip { background: rgb(255 255 255 / 0.16); }
+.card.dark .chip { background: rgb(255 255 255 / 0.13); }
 mark { background: #ffb53d; color: var(--ink); border-radius: 3px; box-shadow: 0 0 0 1px #ffb53d; }
 .grip { align-self: stretch; width: 38px; display: grid; place-items: center; cursor: grab; touch-action: none; opacity: 0.6; }
 .grip svg { width: 12px; height: 18px; fill: currentColor; }

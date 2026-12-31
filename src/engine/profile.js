@@ -83,6 +83,10 @@ export function recordRound(profile, result) {
   return { ...profile, traps, caught: profile.caught + (result.caught ? 1 : 0) };
 }
 
+// 끝 화면의 말과 저장이 같은 잣대를 쓴다. 저장소에서 다시 읽은 기록은 늘 새 객체이므로 값으로 견준다.
+export const isNightBest = (profile, lang, session) => session.points > (profile.night[lang]?.points ?? -1);
+export const dailyRecord = (profile, lang, date) => profile.daily[`${lang}|${date}`];
+
 // untimed: 직접 넘기기로 했는지. 시간에 쫓기지 않은 기록은 표시를 남기고, 같은 점수면 시간을 지킨 기록이 이긴다.
 export function recordSession(profile, lang, session, share, untimed = false) {
   if (session.mode === 'chapter') {
@@ -98,11 +102,10 @@ export function recordSession(profile, lang, session, share, untimed = false) {
     };
   }
   if (session.mode === 'night') {
-    const old = profile.night[lang];
-    if (old && old.points >= session.points) return profile;
+    const tie = profile.night[lang]?.points === session.points;
+    if (!isNightBest(profile, lang, session) && (!tie || untimed)) return profile;
     return { ...profile, night: { ...profile.night, [lang]: { points: session.points, rounds: session.results.length, untimed } } };
   }
-  const key = `${lang}|${session.date}`;
-  if (profile.daily[key]) return profile; // 오늘의 질의는 첫 기록만 남긴다
-  return { ...profile, daily: { ...profile.daily, [key]: { mean: mean(session.results), share } } };
+  if (dailyRecord(profile, lang, session.date)) return profile; // 오늘의 질의는 첫 기록만 남긴다
+  return { ...profile, daily: { ...profile.daily, [`${lang}|${session.date}`]: { mean: mean(session.results), share } } };
 }

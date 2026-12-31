@@ -167,6 +167,8 @@ try {
   await focusAndTabs();
   await pressAll();
   await storages();
+  await verdicts();
+  await heldKeys();
   assert.deepEqual(problems, []);
   log('콘솔 오류와 경고 0, 바깥 요청 0');
 } catch (error) {
@@ -593,4 +595,96 @@ async function storages() {
     await run();
     log(`저장: ${name}`);
   }
+}
+
+// 10. 끝 화면의 말이 첫 판, 전보다 높은 점수, 같은 점수, 낮은 점수에서 모두 맞는지. 시각을 묶어 두면 같은 질의가 나와 같은 점수가 된다
+async function verdicts() {
+  const page = await open({ viewport: { width: 1100, height: 760 }, reducedMotion: 'reduce' });
+  await page.clock.setFixedTime(new Date(2027, 0, 4, 12));
+  const { end } = TEXT.ko;
+  const all = Object.fromEntries(CHAPTERS.map((c) => [c.id, 1]));
+  const finish = async (saved, start, lazy = true) => {
+    await seed(page, { lang: 'ko', sound: false, pace: 'manual', metNdcg: true, stars: { ko: all }, ...saved });
+    await page.reload();
+    await start();
+    await playSession(page, PACKS.ko, 'keys', { lazy });
+    const said = (await page.locator('.end p, .end button').allTextContents()).join('\n');
+    return ['nightBest', 'dailyAgain', 'failed', 'allDone', 'next'].filter((key) => new RegExp(key === 'next' ? `^${end.next}$` : end[key].replace(/[()]/g, '.'), 'm').test(said));
+  };
+  const big = async () => Number(await page.textContent('.end .big b'));
+  const entry = (i) => () => page.locator('.entry').nth(i).click();
+
+  const night = (points) => finish(points === undefined ? {} : { night: { ko: { points, rounds: 5, untimed: true } } }, entry(2));
+  assert.deepEqual(await night(), ['nightBest'], '야간 근무 첫 판');
+  const points = await big();
+  for (const [name, old, said] of [['높은', points - 1, ['nightBest']], ['같은', points, []], ['낮은', points + 1, []]]) {
+    assert.deepEqual(await night(old), said, `야간 근무 ${name} 점수`);
+    assert.equal(await big(), points);
+  }
+
+  const daily = (mean) => finish(mean === undefined ? {} : { daily: { 'ko|2027-01-04': { mean, share: '첫 결과' } } }, entry(1));
+  const copy = () => page.locator('.end textarea').inputValue();
+  assert.deepEqual(await daily(), [], '오늘의 질의 첫 판');
+  assert.match(await copy(), /2027-01-04/);
+  for (const mean of [0, await big(), 1]) {
+    assert.deepEqual(await daily(mean), ['dailyAgain'], `오늘의 질의 다시, 첫 기록 ${mean}`);
+    assert.equal(await copy(), '첫 결과', '연습 결과가 첫 기록처럼 복사됨');
+  }
+
+  const [first] = CHAPTERS;
+  const { [first.id]: _, ...rest } = all;
+  const { [CHAPTERS.at(-1).id]: __, ...before } = all;
+  const shift = (i) => async () => {
+    await page.locator('.shifts button').nth(i).click();
+    if (i > 0) await page.locator('.intro button.main').click();
+  };
+  for (const [name, i, stars, lazy, said] of [
+    ['첫 판에 별 없음', 0, {}, true, ['failed']],
+    ['첫 판에 만점', 0, {}, false, ['next']],
+    ['전보다 높음', 0, { ...rest, [first.id]: 0.75 }, false, ['next']],
+    ['전과 같음', 0, all, false, ['next']],
+    ['전보다 낮음', 0, all, true, ['next']],
+    ['마지막 근무 첫 판에 별 없음', CHAPTERS.length - 1, before, true, []],
+    ['마지막 근무 첫 판에 만점', CHAPTERS.length - 1, before, false, ['allDone']],
+    ['마지막 근무에서 전보다 낮음', CHAPTERS.length - 1, all, true, []],
+  ]) assert.deepEqual((await finish({ stars: { ko: stars } }, shift(i), lazy)), said, name);
+  log('끝 화면의 말: 첫 판, 높은 점수, 같은 점수, 낮은 점수');
+}
+
+// 11. 키를 누르고 있어 같은 입력이 되풀이돼도 한 번만 먹는지
+async function heldKeys() {
+  const page = await open({ viewport: { width: 1100, height: 760 }, reducedMotion: 'reduce' });
+  await seed(page, { lang: 'ko', sound: false, pace: 'manual', stars: { ko: { [CHAPTERS[0].id]: 1 } } });
+  await page.reload();
+  const hold = async (key) => {
+    for (let n = 0; n < 6; n++) {
+      await page.keyboard.down(key);
+      await page.waitForTimeout(40);
+    }
+    await page.keyboard.up(key);
+  };
+  await page.locator('.shifts button').first().click();
+  await page.waitForSelector('.board');
+  await page.locator('.moves .read').focus();
+  await hold('Enter');
+  assert.equal(await page.locator('.card.locked').count(), 1, '"지금 읽기"에서 Enter 를 누르고 있으면 여러 자리가 읽힘');
+  await page.locator('.board').focus();
+  await hold('Space');
+  assert.equal(await page.locator('.card.locked').count(), 2, 'Space 를 누르고 있으면 여러 자리가 읽힘');
+  for (const key of ['p', 'Escape']) {
+    await hold(key);
+    assert.ok(await page.locator('.veil').isVisible(), `${key} 를 누르고 있으면 멈춤이 풀림`);
+    await page.keyboard.press(key);
+  }
+  await page.keyboard.press('Space');
+  await page.waitForSelector('.result');
+  await page.locator('.go button').focus();
+  await hold('Enter');
+  await page.waitForSelector('.board');
+  assert.equal(await page.locator('.card.locked').count(), 0, '결과 화면에서 누르고 있던 Enter 가 다음 판까지 넘어감');
+  await playSession(page, PACKS.ko, 'keys');
+  await page.locator('.end button.main').focus();
+  await hold('Enter');
+  assert.ok(await page.locator('.intro').isVisible(), '끝 화면에서 누르고 있던 Enter 가 근무 안내를 지나침');
+  log('Enter, Space, P, Esc 를 누르고 있어도 한 번만 먹음');
 }

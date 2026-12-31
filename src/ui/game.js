@@ -51,7 +51,7 @@ export function mountRound(root, { session, item, t, pace, sound, scoreName, onS
     h('button.round', { type: 'button', 'aria-label': t.game.pause, onclick: () => setPaused(true) }, icon(ICONS.pause)));
 
   // 질의
-  const queryText = h('p.query', null, question.q);
+  const queryText = h('h1.query', null, question.q);
   const oldQuery = h('p.old', { hidden: true }, question.q);
   const notes = [
     liar ? t.game.liar : null, item.mod === 'blackout' ? t.game.blackout : null, duo ? t.game.duo : null,
@@ -124,7 +124,7 @@ export function mountRound(root, { session, item, t, pace, sound, scoreName, onS
       session.mode === 'daily' ? null : h('button', { type: 'button', onclick: () => leave(onRestart) }, t.game.restart),
       h('button', { type: 'button', onclick: () => leave(onQuit) }, t.game.quit)));
 
-  const stage = h('section.game', { 'data-kind': question.kind }, bar,
+  const stage = h('main.game', { 'data-kind': question.kind }, bar,
     h('div.head', null, ask, wants, notes.length ? h('p.note', null, notes.join(' ')) : null,
       h('div.meter', null, h('span', null, scoreName), gauge, gaugeText)),
     coach, h('div.desk', null, board, dock), live, pauseBox);
@@ -193,6 +193,7 @@ export function mountRound(root, { session, item, t, pace, sound, scoreName, onS
     pageAge.textContent = doc && !state.blackout ? t.age(doc.age) : '';
     [hoistButton, upButton, downButton].forEach((b) => { b.disabled = !movable; });
     readButton.disabled = state.phase !== 'play';
+    if (document.activeElement?.disabled) board.focus({ preventScroll: true }); // 누른 단추가 꺼져도 자판을 이어 쓴다
     unitsText.textContent = state.units;
     signalButtons.forEach((button) => {
       const { id } = button.dataset;
@@ -397,6 +398,7 @@ export function mountRound(root, { session, item, t, pace, sound, scoreName, onS
         const name = t.signals[state.broken].name;
         play(right ? 'win' : 'denied');
         dock.replaceChildren(h('div.accuse', { role: 'status' }, h('p', null, right ? t.result.accuseRight(name) : t.result.accuseWrong(name))));
+        board.focus({ preventScroll: true });
         wait(1700, () => leave(() => onDone(state, summary, right)));
       };
       dock.replaceChildren(h('div.accuse', null, h('h2', null, t.result.accuse),

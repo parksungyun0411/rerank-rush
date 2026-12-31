@@ -39,6 +39,8 @@ ol, ul { list-style: none; }
 fieldset { border: 0; }
 h1, h2 { line-height: 1.25; letter-spacing: -0.02em; text-wrap: balance; }
 h1:focus { outline: none; }
+#unsaved { padding: 10px 16px; background: var(--lamp); color: var(--ink); font-size: 0.95rem; }
+#unsaved:empty { display: none; }
 
 button {
   font: inherit;

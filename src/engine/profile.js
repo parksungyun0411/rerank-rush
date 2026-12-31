@@ -19,15 +19,16 @@ export const emptyProfile = () => ({
 const isNum = (x) => typeof x === 'number' && Number.isFinite(x);
 const isObj = (x) => typeof x === 'object' && x !== null && !Array.isArray(x);
 
+/** 저장된 글자를 읽는다. 비었거나 깨졌으면 null. */
 export function parseProfile(text) {
   const out = emptyProfile();
   let raw;
   try {
     raw = JSON.parse(text);
   } catch {
-    return out;
+    return null;
   }
-  if (!isObj(raw)) return out;
+  if (!isObj(raw)) return null;
   if (raw.lang === 'ko' || raw.lang === 'en') out.lang = raw.lang;
   if (typeof raw.sound === 'boolean') out.sound = raw.sound;
   if (Object.hasOwn(PACES, raw.pace)) out.pace = raw.pace;

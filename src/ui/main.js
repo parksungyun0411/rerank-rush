@@ -6,28 +6,36 @@ import { PACKS } from '../content/index.js';
 import { advance, currentItem, finishRound, startChapter, startDaily, startNight } from '../engine/session.js';
 import { PROFILE_KEY, emptyProfile, parseProfile, recordRound, recordSession } from '../engine/profile.js';
 import { localDate, shareText } from '../engine/share.js';
+import { openStore } from '../engine/store.js';
 
 // 화면 흐름: 첫 화면 -> 근무 안내 -> 판 -> 결과 -> ... -> 근무 끝
 
 const root = document.getElementById('app');
 const REVEAL_AFTER = 'staleness';
 
-let profile = { ...emptyProfile(), lang: navigator.language?.startsWith('ko') === false ? 'en' : 'ko' };
+let storage = null;
+try {
+  storage = window.localStorage;
+} catch { /* 저장소를 막아 둔 브라우저에서는 이번 방문 동안만 기억한다 */ }
+const store = openStore(storage, PROFILE_KEY, parseProfile, { ...emptyProfile(), lang: navigator.language?.startsWith('ko') === false ? 'en' : 'ko' });
+let profile = store.value;
 
 function refresh() {
-  try {
-    const saved = localStorage.getItem(PROFILE_KEY);
-    if (saved) profile = parseProfile(saved);
-  } catch { /* 저장소를 막아 둔 브라우저에서는 이번 방문 동안만 기억한다 */ }
+  store.refresh();
+  profile = store.value;
 }
 
-// 다른 탭이 그사이 저장했을 수 있으므로, 저장된 값을 다시 읽고 거기에 바뀐 것만 더한다.
 function save(change) {
-  refresh();
-  profile = change(profile);
-  try {
-    localStorage.setItem(PROFILE_KEY, JSON.stringify(profile));
-  } catch { /* 위와 같다 */ }
+  store.save(change);
+  profile = store.value;
+  showUnsaved();
+}
+
+// 저장하지 못한 것이 있는 동안 화면 맨 위에 알린다.
+function showUnsaved() {
+  const note = document.getElementById('unsaved');
+  const said = store.failed ? text().unsaved : '';
+  if (note.textContent !== said) note.textContent = said;
 }
 
 // 지금 화면이 쓰는 설정. 근무 도중에 다른 탭에서 말이나 속도를 바꿔도 그 근무는 하던 대로 끝난다.
@@ -52,6 +60,7 @@ function show(node, focus = 'h1') {
   const top = same ? window.scrollY : 0;
   document.documentElement.lang = setup.lang;
   document.title = text().title;
+  showUnsaved();
   root.replaceChildren(node);
   window.scrollTo(0, top);
   const target = node.querySelectorAll('button')[at] ?? node.querySelector(focus);
@@ -120,11 +129,9 @@ function end(session) {
   const reveals = session.chapterId === REVEAL_AFTER && !profile.metNdcg;
   const share = shareText(session, t.share, { pace: setup.pace, chapterName, metNdcg: profile.metNdcg || reveals });
   const { lang, pace } = setup;
-  let before;
-  save((latest) => {
-    before = latest;
-    return recordSession(latest, lang, session, share, pace === 'manual');
-  });
+  refresh();
+  const before = profile;
+  save((latest) => recordSession(latest, lang, session, share, pace === 'manual'));
   const best = session.mode === 'night' && profile.night[lang] !== before.night[lang];
   const practice = session.mode === 'daily' && Boolean(before.daily[`${lang}|${session.date}`]);
   const finale = () => {
@@ -177,5 +184,4 @@ window.addEventListener('storage', (e) => {
   else if (root.querySelector('.settings')) settings();
 });
 
-refresh();
 home();

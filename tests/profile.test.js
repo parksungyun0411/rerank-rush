@@ -7,8 +7,8 @@ import { CHAPTERS } from '../src/engine/session.js';
 
 const chapterSession = (id, scores) => ({ mode: 'chapter', chapterId: id, results: scores.map((score) => ({ score })) });
 
-test('비었거나 깨진 저장 내용은 처음 상태로 읽는다', () => {
-  for (const bad of [null, '', '{', '[]', '"x"', '42', 'null']) assert.deepEqual(parseProfile(bad), emptyProfile());
+test('비었거나 깨진 저장 내용이면 null 을 준다', () => {
+  for (const bad of [null, '', '{', '[]', '"x"', '42', 'null']) assert.equal(parseProfile(bad), null);
 });
 
 test('저장했다가 다시 읽어도 같다', () => {

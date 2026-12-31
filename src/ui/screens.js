@@ -182,9 +182,9 @@ function bench(t) {
         draw(i);
       },
     }, h('span', null, String(i + 1)), gem(g), h('small', null, t.grades[g]));
-    const set = (next) => () => {
+    const set = (next, at) => () => {
       grades = next;
-      draw();
+      draw(at);
     };
     const sorted = [...grades].sort((a, b) => b - a);
     const chart = (order, tone, name, showLight) => h('figure', null, h('figcaption', null, h('strong', null, name), h('span', null, t.result.area(dcg(order).toFixed(1)))),
@@ -192,8 +192,8 @@ function bench(t) {
     wrap.replaceChildren(h('div.bench-slots', null, grades.map(slot)),
       chart(grades, 'mine', t.result.mine, false), chart(sorted, 'best', t.result.best, true),
       h('p.formula', { role: 'status' }, `nDCG ${t.result.formula(dcg(grades).toFixed(1), idcg(grades, 5).toFixed(1), two(score))}`),
-      h('div.choices', null, h('button', { type: 'button', onclick: set(sorted) }, t.notes.labSort), h('button', { type: 'button', onclick: set([...sorted].reverse()) }, t.notes.labFlip)));
-    if (focus !== undefined) wrap.querySelectorAll('.bench-slots button')[focus].focus();
+      h('div.choices', null, h('button', { type: 'button', onclick: set(sorted, 5) }, t.notes.labSort), h('button', { type: 'button', onclick: set([...sorted].reverse(), 6) }, t.notes.labFlip)));
+    if (focus !== undefined) wrap.querySelectorAll('button')[focus].focus(); // 누른 단추를 새로 그렸으니 초점을 돌려준다
   };
   draw();
   return wrap;

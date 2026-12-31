@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 import { serve } from './serve.mjs';
+import { pressEach, blocked, full } from './checks.mjs';
 import { PACKS, allQuestions } from '../src/content/index.js';
 import { bestOrder } from '../src/engine/metrics.js';
 import { gradesOf, ruleOf } from '../src/engine/round.js';
@@ -26,10 +27,11 @@ const server = await serve(PORT);
 const browser = await playwright[kind].launch();
 const problems = [];
 
-async function open(options) {
+async function open(options, init) {
   const context = await browser.newContext({ locale: 'ko-KR', ...(main && { permissions: ['clipboard-read', 'clipboard-write'] }), ...options });
   const page = await context.newPage();
   page.setDefaultTimeout(8000);
+  if (init) await page.addInitScript(init);
   page.on('console', (m) => ['error', 'warning'].includes(m.type()) && problems.push(m.text()));
   page.on('pageerror', (e) => problems.push(e.message));
   page.on('requestfailed', (r) => problems.push(`요청 실패 ${r.url()}`));
@@ -163,6 +165,8 @@ try {
 
   await others(phone);
   await focusAndTabs();
+  await pressAll();
+  await storages();
   assert.deepEqual(problems, []);
   log('콘솔 오류와 경고 0, 바깥 요청 0');
 } catch (error) {
@@ -358,4 +362,235 @@ async function focusAndTabs() {
   await press(page, settings.off);
   assert.deepEqual((await stored()).stars, { ko: {}, en: {} });
   log('탭 두 개의 기록과 설정');
+}
+
+function seed(page, saved) {
+  return page.evaluate(([key, text]) => { window.full = false; localStorage.setItem(key, text); }, [PROFILE_KEY, typeof saved === 'string' ? saved : JSON.stringify(saved)]);
+}
+
+// 8. 누를 수 있는 것을 모두 자판으로 눌러 보고, 그때마다 초점이 남는지
+async function pressAll() {
+  const page = await open({ viewport: { width: 1100, height: 760 }, reducedMotion: 'reduce' });
+  const settle = () => page.waitForTimeout(60);
+  const { settings } = TEXT.ko;
+  const saves = { stars: { ko: Object.fromEntries(CHAPTERS.map((c) => [c.id, 1])) }, traps: Object.fromEntries(TRAPS.map((id) => [id, { hit: 1, dodged: 1 }])), metNdcg: true };
+  const screen = (then = async () => {}, saved = saves) => async () => {
+    await seed(page, { lang: 'ko', sound: false, pace: 'manual', ...saved });
+    await page.reload();
+    await page.waitForSelector('.menu');
+    await then();
+  };
+  const entry = (i) => page.locator('.entry').nth(i).click();
+  const chapter = (id) => async () => {
+    const i = CHAPTERS.findIndex((c) => c.id === id);
+    await page.locator('.shifts button').nth(i).click();
+    if (i > 0) await page.locator('.intro button.main').click();
+    await page.waitForSelector('.board');
+  };
+  const read = async (left) => { // 읽을 자리를 left 개만 남긴다
+    for (let n = await page.locator('.slot small').count(); n > left; n--) await page.keyboard.press('Space');
+  };
+  const picked = async () => {
+    await chapter('homonyms')();
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('ArrowDown');
+  };
+  const nearEnd = async () => {
+    await picked();
+    await read(1);
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('ArrowDown');
+  };
+  const result = async () => {
+    await chapter('first')();
+    await read(0);
+    await page.waitForSelector('.result');
+  };
+  const done = (id) => async () => {
+    await chapter(id)();
+    for (;;) {
+      await read(0);
+      await page.locator('.go button').click();
+      await page.waitForSelector('.board, .reveal, .end');
+      if (!(await page.locator('.board').count())) return;
+    }
+  };
+  const screens = {
+    '처음 온 첫 화면': screen(undefined, {}),
+    '다 연 첫 화면': screen(),
+    설정: screen(() => entry(4)),
+    '기록을 지울지 묻는 설정': screen(async () => {
+      await entry(4);
+      await page.locator('button', { hasText: settings.reset }).click();
+    }),
+    도감: screen(() => entry(3)),
+    '근무 안내': screen(() => page.locator('.shifts button').nth(3).click()),
+    '판의 처음': screen(chapter('homonyms')),
+    '글을 고른 판': screen(picked),
+    '한 자리 남은 판': screen(nearEnd),
+    '멈춘 판': screen(async () => {
+      await picked();
+      await page.keyboard.press('p');
+    }),
+    '고장 난 신호를 고르는 판': screen(async () => {
+      await chapter('liars')();
+      await read(0);
+      await page.waitForSelector('.suspects');
+    }),
+    '판 결과': screen(result),
+    '이름 공개': screen(done('staleness'), { ...saves, metNdcg: false }),
+    '근무 끝': screen(done('first')),
+  };
+  let tried = 0;
+  const lost = [];
+  for (const [name, ready] of Object.entries(screens)) {
+    for (const key of /글을 고른|한 자리/.test(name) ? ['Enter', 'Space', 'ArrowDown', '1', 'p'] : ['Enter']) {
+      const found = await pressEach(page, ready, settle, key);
+      assert.ok(found.tried > 0, `${name}: 누를 것이 없다`);
+      tried += found.tried;
+      if (found.lost.length) lost.push(`${name}: ${found.lost.join(', ')}`);
+    }
+  }
+  assert.deepEqual(lost, [], '누른 뒤 초점을 잃음');
+  log(`화면 ${Object.keys(screens).length}가지에서 누를 수 있는 것을 자판으로 누른 뒤의 초점`, `${tried}번`);
+}
+
+// 9. 저장소가 막히거나 꽉 차거나 망가져도 이번 방문의 기록과 설정은 남는지
+async function storages() {
+  const { settings } = TEXT.ko;
+  const size = { viewport: { width: 1100, height: 760 }, reducedMotion: 'reduce' };
+  const [first, second] = CHAPTERS;
+  const stored = (page) => page.evaluate((key) => JSON.parse(localStorage.getItem(key)), PROFILE_KEY);
+  const starred = async (page) => page.locator('.shifts .stars[aria-label]').evaluateAll((all) => all.filter((n) => n.querySelector('i.on')).length);
+  const home = async (page) => { await page.locator('.back').click(); await page.waitForSelector('.menu'); };
+  const setting = async (page, ...names) => {
+    await page.locator('.entry').nth(4).click();
+    for (const name of names) await page.locator('.settings button', { hasText: name }).first().click();
+    if (await page.locator('.settings').count()) await home(page);
+  };
+  const erase = (page) => setting(page, settings.reset, settings.resetYes);
+  const pressed = async (page) => {
+    await page.locator('.entry').nth(4).click();
+    const names = await page.locator('.settings [aria-pressed=true]').allTextContents();
+    await home(page);
+    return names;
+  };
+  const work = async (page, i) => {
+    await page.locator('.shifts button').nth(i).click();
+    if (i > 0) await page.locator('.intro button.main').click();
+    await playSession(page, PACKS.ko, 'keys');
+  };
+  const told = async (page) => (await page.locator('#unsaved').allTextContents()).join('') !== '';
+  const old = { lang: 'ko', sound: true, pace: 'normal', stars: { ko: { [first.id]: 0.75 }, en: {} } };
+  const chosen = [settings.off, settings.paces.manual, '한국어'];
+
+  // 소리를 끄고 직접 넘기기로 바꾼 뒤 두 근무를 잇달아 마치고, 모두 그대로인지
+  async function visit(page) {
+    await setting(page, settings.off, settings.paces.manual);
+    assert.deepEqual(await pressed(page), chosen, '고른 설정이 되돌아감');
+    await work(page, 0);
+    assert.equal(await page.locator('.end .stars i.on').count(), 3);
+    await page.locator('.end button.main', { hasText: TEXT.ko.end.next }).click();
+    await page.locator('.intro button.main').click();
+    await playSession(page, PACKS.ko, 'keys');
+    await home(page);
+    assert.equal(await starred(page), 2, '받은 별이 사라짐');
+    assert.ok(await page.locator('.shifts button').nth(2).isEnabled(), '다음 근무가 열리지 않음');
+    assert.deepEqual(await pressed(page), chosen, '근무 뒤에 설정이 되돌아감');
+  }
+  const rows = {
+    async '저장소가 막힘'() {
+      const page = await open(size, blocked);
+      await visit(page);
+      assert.ok(await told(page), '저장하지 못한다는 안내가 없음');
+      await erase(page);
+      assert.equal(await starred(page), 0);
+    },
+    async '처음 왔는데 꽉 참'() {
+      const page = await open(size, full);
+      await visit(page);
+      assert.ok(await told(page), '저장하지 못한다는 안내가 없음');
+    },
+    async '예전 기록이 있고 꽉 참, 뒤에 공간이 남'() {
+      const page = await open(size, full);
+      await seed(page, old);
+      await page.reload();
+      await visit(page);
+      assert.ok(await told(page), '저장하지 못한다는 안내가 없음');
+      assert.deepEqual(await stored(page), old);
+      await page.evaluate(() => { window.full = false; });
+      await setting(page, settings.paces.hasty);
+      assert.ok(!(await told(page)), '저장됐는데 안내가 남음');
+      const { sound, pace, stars } = await stored(page);
+      assert.deepEqual({ sound, pace, stars: stars.ko }, { sound: false, pace: 'hasty', stars: { [first.id]: 1, [second.id]: 1 } });
+    },
+    async '예전 기록이 있고 꽉 찼을 때 기록 지우기'() {
+      const page = await open(size, full);
+      await seed(page, old);
+      await page.reload();
+      await erase(page);
+      assert.equal(await starred(page), 0);
+      assert.ok(await told(page), '저장하지 못한다는 안내가 없음');
+      await setting(page, settings.off);
+      assert.equal(await starred(page), 0, '지운 기록이 되살아남');
+      await page.evaluate(() => { window.full = false; });
+      await setting(page, settings.paces.manual);
+      const { sound, stars } = await stored(page);
+      assert.deepEqual({ sound, stars: stars.ko }, { sound: false, stars: {} });
+    },
+    async '망가진 값'() {
+      const page = await open(size);
+      const odd = '{"lang":"fr","sound":"x","pace":1,"stars":[1],"untimed":3,"night":"x","daily":[],"traps":7,"caught":"x"}';
+      for (const text of [odd, '', '{', '[]', 'null', '"글"']) {
+        await seed(page, text);
+        await page.reload();
+        assert.equal(await starred(page), 0, text);
+        await setting(page, settings.off);
+        assert.equal((await stored(page)).sound, false, text);
+        // 쓰는 도중에 읽을 수 없게 되어도 이번 방문에 바꾼 것은 남는다
+        await seed(page, text === odd ? '' : text);
+        await setting(page, settings.paces.manual);
+        const { sound, pace } = await stored(page);
+        assert.deepEqual({ sound, pace }, { sound: false, pace: 'manual' }, `쓰는 도중 ${text}`);
+      }
+      assert.ok(!(await told(page)));
+    },
+    async '첫 배포 때의 형식'() {
+      const page = await open(size);
+      await seed(page, { ...old, traps: { bait: { hit: 4, dodged: 1 } }, daily: {} });
+      await page.reload();
+      assert.equal(await starred(page), 1);
+      await setting(page, settings.paces.manual);
+      await work(page, 1);
+      const { stars, traps } = await stored(page);
+      assert.deepEqual([stars.ko, traps.bait.hit], [{ [first.id]: 0.75, [second.id]: 1 }, 4]);
+    },
+    async '탭 두 개, 한쪽만 꽉 참, 기록 지우기'() {
+      const page = await open(size, full);
+      const other = await page.context().newPage();
+      await other.goto(URL_);
+      await setting(page, settings.paces.manual);
+      await work(page, 0);
+      await home(page);
+      await setting(other, settings.off);
+      await page.waitForTimeout(200);
+      assert.deepEqual([await starred(page), await pressed(page)], [1, chosen], '다른 탭이 저장하자 이 탭의 기록이 사라짐');
+      await page.evaluate(() => { window.full = false; });
+      await setting(page, settings.off);
+      await other.waitForFunction(() => document.querySelectorAll('.shifts .stars i.on').length === 3);
+      assert.deepEqual((({ sound, pace }) => ({ sound, pace }))(await stored(page)), { sound: false, pace: 'manual' });
+      // 한 탭에서 지운 기록은 꽉 찬 다른 탭이 다시 저장해도 되살아나지 않는다
+      await page.evaluate(() => { window.full = true; });
+      await setting(page, settings.on);
+      await erase(other);
+      await page.waitForFunction(() => document.querySelectorAll('.shifts .stars i.on').length === 0);
+      await page.evaluate(() => { window.full = false; });
+      await setting(page, settings.paces.normal);
+      assert.deepEqual((await stored(page)).stars, { ko: {}, en: {} });
+    },
+  };
+  for (const [name, run] of Object.entries(rows)) {
+    await run();
+    log(`저장: ${name}`);
+  }
 }

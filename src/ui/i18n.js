@@ -16,6 +16,7 @@ const ko = {
     chapters: '근무표', locked: '잠김', stars: (n) => `별 ${n}개`,
   },
   back: '처음 화면', close: '닫기', start: '시작', copy: '결과 복사', copied: '복사했어요', copyFail: '복사하지 못했어요. 아래 글을 직접 골라 복사하세요.',
+  unsaved: '이 브라우저에 기록을 저장하지 못했어요. 창을 닫거나 새로 고치면 방금 한 것이 사라져요.',
   chapters: {
     first: { name: '첫 출근', intro: '위에서부터 읽는 사람을 위해 순서를 바로잡아 주세요.' },
     stuffing: { name: '말만 겹치는 글', intro: '1차 검색은 단어가 많이 겹치는 글을 위로 올립니다. 겹친다고 답은 아니에요. 지나치게 많이 겹치면 오히려 의심하세요.' },
@@ -24,7 +25,7 @@ const ko = {
     negations: { name: '아니라는 말', intro: '"없는"을 찾는데 "있는"이 올라옵니다. 의미 신호는 부정문을 잘 못 알아들어요. 의심스러우면 본문을 읽으세요.' },
     baits: { name: '낚시 제목', intro: '많이 눌린 글이 좋은 글일까요? 클릭 신호는 솔깃한 제목에 속습니다.' },
     shifts: { name: '마음이 바뀐 사람', intro: '읽는 도중에 질의가 바뀝니다. 바뀐 뒤의 자리는 새 질의로 채점해요. 이미 읽힌 자리는 그대로 남습니다.' },
-    duos: { name: '두 사람', intro: '같은 말을 검색한 두 사람이 한 목록을 함께 읽습니다. 원하는 것이 달라 둘 다 만점일 수는 없어요. 덜 만족한 쪽을 가장 높이 끌어올린 순서가 1.00 입니다.' },
+    duos: { name: '두 사람', intro: '같은 말을 검색한 두 사람이 한 목록을 함께 읽습니다. 원하는 것이 달라 둘 다 만점일 수는 없어요. 덜 만족한 쪽을 가장 높이 끌어올린 순서가 1.00입니다.' },
     liars: { name: '고장 난 신호', intro: '오늘은 신호가 모두 공짜입니다. 대신 하나가 거꾸로 말해요. 본문과 맞춰 보고 범인을 찾으세요.' },
     finals: { name: '마지막 근무', intro: '지금까지 만난 함정이 모두 나옵니다. 연산을 아껴 쓰세요.' },
   },
@@ -83,8 +84,8 @@ const ko = {
     howShift: '점선 앞은 처음 질의로, 뒤는 바뀐 질의로 보석을 매겼어요. 색칠된 넓이를 나누면 점수가 됩니다.',
     howDuo: '사람마다 색칠된 넓이를 그 사람에게 가장 좋은 순서의 넓이로 나눈 값이 오른쪽 숫자예요. 점수는 그중 낮은 쪽을, 이 글들로 낮은 쪽을 가장 높였을 때의 값으로 한 번 더 나눕니다.',
     variant: {
-      shift: 'nDCG 는 원래 질의 하나로 잽니다. 이 점수는 도중에 질의가 바뀌는 판에 맞춰 바꾼 값이에요.',
-      duo: '사람마다 적힌 숫자가 nDCG 입니다. 점수는 두 사람이 함께 읽는 판에 맞춰 바꾼 값이에요.',
+      shift: 'nDCG는 원래 질의 하나로 잽니다. 이 점수는 도중에 질의가 바뀌는 판에 맞춰 바꾼 값이에요.',
+      duo: '사람마다 적힌 숫자가 nDCG입니다. 점수는 두 사람이 함께 읽는 판에 맞춰 바꾼 값이에요.',
     },
     formula: (a, b, c) => `${a} ÷ ${b} = ${c}`,
     formulaDuo: (a, b, c) => `덜 만족한 쪽 ${a} ÷ 가능한 최선 ${b} = ${c}`,
@@ -151,6 +152,7 @@ const en = {
     chapters: 'Shifts', locked: 'Locked', stars: (n) => (n === 1 ? '1 star' : `${n} stars`),
   },
   back: 'Home', close: 'Close', start: 'Start', copy: 'Copy result', copied: 'Copied', copyFail: 'Could not copy. Select the text below instead.',
+  unsaved: 'This browser could not save your progress. Closing or reloading the page will lose what you just did.',
   chapters: {
     first: { name: 'First day', intro: 'Fix the order for someone who reads from the top.' },
     stuffing: { name: 'Only the words match', intro: 'First-pass search lifts pages that share many words. Sharing words is not answering. Too many matches should make you suspicious.' },
